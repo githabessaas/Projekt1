@@ -12,6 +12,8 @@ const APP_URL = process.env.APP_URL;
 const DATA_DIR = process.env.DATA_DIR || path.join(__dirname, "data");
 const REFERRAL_FILE = path.join(DATA_DIR, "referrals.json");
 const ORDERS_FILE = path.join(DATA_DIR, "orders.json");
+const ADMIN_FILE = path.join(DATA_DIR, "admin.json");
+let adminChatId = readJson(ADMIN_FILE, {}).chatId || null;
 function readJson(file, fallback) {
   try { return JSON.parse(fs.readFileSync(file, "utf8")); } catch (_) { return fallback; }
 }
@@ -77,15 +79,43 @@ app.get("/api/purchases", (req, res) => {
   if (!clientId) return res.status(400).json({ error: "Не удалось определить браузер." });
   res.json({ purchases: orders.filter(order => String(order.userId) === clientId).sort((a,b) => b.createdAt-a.createdAt) });
 });
-app.post("/api/purchases", (req, res) => {
+app.post("/api/purchases", async (req, res) => {
   const clientId = getClientId(req.body?.clientId);
   if (!clientId) return res.status(400).json({ error: "Не удалось определить браузер." });
+  const recipientUsername = String(req.body?.recipientUsername || "").trim().replace(/^@+/, "");
+  if (!/^[A-Za-z0-9_]{5,32}$/.test(recipientUsername)) {
+    return res.status(400).json({ error: "Укажи корректный Telegram username получателя." });
+  }
   const items = Array.isArray(req.body?.items) ? req.body.items : [];
   if (!items.length || items.length > 50) return res.status(400).json({ error: "Корзина пуста или содержит слишком много позиций." });
   const safeItems = items.map(item => ({ title: String(item.title || "Покупка").slice(0,100), quantity: Math.max(1,Math.min(30,Number(item.quantity)||1)), priceRub: Math.max(0,Number(item.priceRub)||0) }));
   const total = safeItems.reduce((sum,item) => sum + item.priceRub*item.quantity,0);
-  const order = { id: crypto.randomBytes(8).toString("hex"), userId: clientId, items: safeItems, totalRub: Math.round(total*100)/100, status: "Ожидание", createdAt: Date.now() };
-  orders.push(order); saveOrders(); res.json({ok:true,purchase:order});
+  const order = { id: crypto.randomBytes(8).toString("hex"), userId: clientId, recipientUsername: "@" + recipientUsername, items: safeItems, totalRub: Math.round(total*100)/100, status: "Ожидание", createdAt: Date.now() };
+  orders.push(order);
+  saveOrders();
+  let notified = false;
+  if (bot && adminChatId) {
+    const lines = [
+      "🛍 НОВЫЙ ЗАКАЗ #" + order.id,
+      "Получатель: " + order.recipientUsername,
+      ...safeItems.map(item => "• " + item.title + (item.quantity > 1 ? " × " + item.quantity : "") + " — " + (item.priceRub * item.quantity).toFixed(2) + " ₽"),
+      "Сумма: " + order.totalRub.toFixed(2) + " ₽",
+      "Статус: Ожидание",
+      "",
+      "Проверь поступление оплаты перед подтверждением."
+    ];
+    try {
+      await bot.api.sendMessage(adminChatId, lines.join("\n"), {
+        reply_markup: new InlineKeyboard()
+          .text("✅ Подтвердить", "order:approve:" + order.id)
+          .text("❌ Отклонить", "order:reject:" + order.id)
+      });
+      notified = true;
+    } catch (error) {
+      console.error("Could not notify admin about order:", error);
+    }
+  }
+  res.json({ok:true,purchase:order,adminNotified:notified});
 });
 
 // Returns Telegram's live gift catalogue, including the official sticker and Star price.
@@ -154,6 +184,11 @@ app.get("/api/sticker/:fileId", async (req, res) => {
 if (BOT_TOKEN) {
   bot = new Bot(BOT_TOKEN);
   bot.command("start", async (ctx) => {
+    if (String(ctx.from?.username || "").toLowerCase() === "vladubrat7") {
+      adminChatId = ctx.chat.id;
+      writeJson(ADMIN_FILE, { chatId: adminChatId, username: "vladubrat7" });
+      await ctx.reply("✅ Админ-уведомления включены. Новые заказы будут приходить сюда.");
+    }
     const appKeyboard = APP_URL && APP_URL.startsWith("https://")
       ? new InlineKeyboard().webApp("🎁 Открыть магазин APP", APP_URL)
       : undefined;
@@ -161,6 +196,26 @@ if (BOT_TOKEN) {
       "Добро пожаловать! Чтобы открыть магазин подарков Telegram, нажмите кнопку ниже.",
       appKeyboard ? { reply_markup: appKeyboard } : {}
     );
+  });
+  bot.callbackQuery(/^order:(approve|reject):([a-f0-9]+)$/i, async (ctx) => {
+    if (!adminChatId || ctx.from.id !== Number(adminChatId)) {
+      return ctx.answerCallbackQuery({ text: "Нет доступа к управлению заказами.", show_alert: true });
+    }
+    const action = ctx.match[1];
+    const orderId = ctx.match[2];
+    const order = orders.find(item => item.id === orderId);
+    if (!order) return ctx.answerCallbackQuery({ text: "Заказ не найден.", show_alert: true });
+    if (order.status !== "Ожидание") {
+      return ctx.answerCallbackQuery({ text: "Этот заказ уже обработан." });
+    }
+    order.status = action === "approve" ? "Подтверждено" : "Отменено";
+    order.reviewedAt = Date.now();
+    order.reviewedBy = Number(ctx.from.id);
+    saveOrders();
+    const statusText = order.status === "Подтверждено" ? "✅ ПОДТВЕРЖДЕНО" : "❌ ОТМЕНЕНО";
+    const originalText = ctx.callbackQuery.message?.text || ("Заказ #" + order.id);
+    await ctx.editMessageText(originalText + "\n\n" + statusText, { reply_markup: { inline_keyboard: [] } });
+    await ctx.answerCallbackQuery({ text: "Статус заказа: " + order.status });
   });
   bot.catch((err) => console.error("Telegram bot error:", err));
 
