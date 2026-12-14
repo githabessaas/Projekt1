@@ -147,7 +147,13 @@
   <div class="overlay" id="checkoutConfirmOverlay" role="dialog" aria-modal="true">
     <section class="sheet checkout-sheet"><div class="sheet-top"><button class="close" id="closeCheckoutConfirm">×</button></div>
       <div class="checkout-icon">🛍️</div><h3>Подтвердить покупку?</h3>
-      <p class="checkout-copy">Проверь заказ и переходи к оплате. После подтверждения у тебя будет 15 минут.</p>
+      <p class="checkout-copy">Укажи Telegram username, куда отправить подарки или Premium. После подтверждения у тебя будет 15 минут на оплату.</p>
+      <div class="recipient-step" style="text-align:left;margin:12px 0">
+        <label for="checkoutRecipientUsername">Telegram username получателя</label>
+        <input id="checkoutRecipientUsername" type="text" placeholder="@username" autocomplete="off" autocapitalize="none" spellcheck="false">
+        <p class="recipient-help">Можно указать свой аккаунт или аккаунт другого человека.</p>
+      </div>
+      <div class="notice" id="checkoutRecipientNotice"></div>
       <div class="cart-total"><span>К оплате</span><strong id="confirmTotal">0 ₽</strong></div>
       <button class="cart-pay" id="confirmCheckout">Подтвердить и перейти к оплате</button>
       <button class="checkout-cancel" id="backToCart">Вернуться в корзину</button>
@@ -442,7 +448,10 @@
         const data = await response.json();
         const rows = data.purchases || [];
         status.textContent = rows.length ? "Всего заказов: " + rows.length : "Покупок пока нет.";
-        list.innerHTML = rows.map(order => '<div class="cart-row"><div class="cart-row-art">🎁</div><div class="cart-row-info"><div class="cart-row-name">' + order.items.map(item => item.title + (item.quantity > 1 ? " × " + item.quantity : "")).join(", ") + '</div><div class="cart-row-price">' + Number(order.totalRub).toLocaleString("ru-RU") + ' ₽ · ' + new Date(order.createdAt).toLocaleString("ru-RU") + '</div><div class="cart-row-price">Статус: <b>' + (order.status === "Подтверждено" ? "Подтверждено" : "Ожидание") + '</b></div></div></div>').join("");
+        list.innerHTML = rows.map(order => {
+          const status = order.status || "Ожидание";
+          return '<div class="cart-row"><div class="cart-row-art">🎁</div><div class="cart-row-info"><div class="cart-row-name">' + order.items.map(item => escapeHtml(item.title) + (item.quantity > 1 ? " × " + item.quantity : "")).join(", ") + '</div><div class="cart-row-price">Получатель: ' + escapeHtml(order.recipientUsername || "не указан") + '</div><div class="cart-row-price">' + Number(order.totalRub).toLocaleString("ru-RU") + ' ₽ · ' + new Date(order.createdAt).toLocaleString("ru-RU") + '</div><div class="cart-row-price">Статус: <b>' + escapeHtml(status) + '</b></div></div></div>';
+        }).join("");
       } catch (error) { status.textContent = error.message; }
     });
     document.getElementById("closePurchases").addEventListener("click", () => purchasesOverlay.classList.remove("show"));
@@ -501,6 +510,15 @@
     }
     document.getElementById("confirmCheckout").addEventListener("click", () => {
       if (!cart.length || checkoutTotal < 200) return;
+      const rawUsername = document.getElementById("checkoutRecipientUsername").value.trim().replace(/^@+/, "");
+      const recipientNotice = document.getElementById("checkoutRecipientNotice");
+      if (!/^[A-Za-z0-9_]{5,32}$/.test(rawUsername)) {
+        recipientNotice.textContent = "Введи корректный Telegram username: от 5 до 32 символов.";
+        recipientNotice.classList.add("show");
+        return;
+      }
+      recipientUsername = "@" + rawUsername;
+      recipientNotice.classList.remove("show");
       document.getElementById("paymentTotal").textContent = formatRub(checkoutTotal);
       confirmOverlay.classList.remove("show");
       paymentOverlay.classList.add("show");
@@ -517,6 +535,7 @@
       try {
         const response = await fetch("/api/purchases", {method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({
           clientId,
+          recipientUsername,
           items:cart.map(row => ({title:row.title,quantity:row.quantity,priceRub:itemPriceRub(row)}))
         })});
         const data = await response.json();
