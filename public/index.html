@@ -69,7 +69,7 @@
       <div class="section-head"><h2>Telegram Premium</h2><span class="hint">Подарочная подписка</span></div>
       <div class="premium-grid" id="premiumGrid"></div>
     </section>
-    <div class="foot">Цены подарков пересчитаны по курсу 15 ⭐ = 20 ₽. Оплата пока не подключена.</div>
+    <div class="foot">Цены подарков пересчитаны по курсу 15 ⭐ = 48 ₽. Оплата пока не подключена.</div>
   </main>
   <div class="overlay" id="overlay" role="dialog" aria-modal="true" aria-labelledby="modalName">
     <section class="sheet">
@@ -218,7 +218,7 @@
       addToCart({ ...gift, type:"gift", title:gift.title || gift.name || "Подарок" });
     }
     function itemPriceRub(item) {
-      return item.type === "premium" ? Number(item.priceRub) : Number(item.stars) * 20 / 15;
+      return item.type === "premium" ? Number(item.priceRub) : Number(item.stars) * 48 / 15;
     }
     function formatRub(value) {
       return value.toLocaleString("ru-RU", {minimumFractionDigits:2, maximumFractionDigits:2}) + " ₽";
