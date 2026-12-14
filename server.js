@@ -11,16 +11,38 @@ const BOT_TOKEN = process.env.BOT_TOKEN;
 const APP_URL = process.env.APP_URL;
 const DATA_DIR = process.env.DATA_DIR || path.join(__dirname, "data");
 const REFERRAL_FILE = path.join(DATA_DIR, "referrals.json");
+const ORDERS_FILE = path.join(DATA_DIR, "orders.json");
+function readJson(file, fallback) {
+  try { return JSON.parse(fs.readFileSync(file, "utf8")); }
+  catch (_) { return fallback; }
+}
 function loadReferralData() {
-  try { return JSON.parse(fs.readFileSync(REFERRAL_FILE, "utf8")); }
-  catch (_) { return { knownUsers: {}, referralsByUser: {}, counts: {} }; }
+  const data = readJson(REFERRAL_FILE, {});
+  return {
+    knownUsers: data.knownUsers || {},
+    referralsByUser: data.referralsByUser || {},
+    counts: data.counts || {},
+    browserLinks: data.browserLinks || {},
+    telegramBindings: data.telegramBindings || {}
+  };
 }
 let referralData = loadReferralData();
-function saveReferralData() {
+let orders = readJson(ORDERS_FILE, []);
+function writeJson(file, value) {
   fs.mkdirSync(DATA_DIR, { recursive: true });
-  const tempFile = REFERRAL_FILE + ".tmp";
-  fs.writeFileSync(tempFile, JSON.stringify(referralData, null, 2));
-  fs.renameSync(tempFile, REFERRAL_FILE);
+  const tempFile = file + ".tmp";
+  fs.writeFileSync(tempFile, JSON.stringify(value, null, 2));
+  fs.renameSync(tempFile, file);
+}
+function saveReferralData() { writeJson(REFERRAL_FILE, referralData); }
+function saveOrders() { writeJson(ORDERS_FILE, orders); }
+function linkedTelegramUser(req) {
+  const initUser = verifyWebAppInitData(req.body?.initData);
+  if (initUser?.id) return String(initUser.id);
+  const token = String(req.body?.linkToken || "");
+  const binding = referralData.browserLinks[token];
+  if (!binding || !binding.userId || binding.expiresAt < Date.now()) return null;
+  return String(binding.userId);
 }
 function verifyWebAppInitData(initData) {
   if (!BOT_TOKEN || !initData) return null;
@@ -50,12 +72,49 @@ let bot = null;
 let botUsername = null;
 
 app.get("/health", (_req, res) => res.json({ ok: true, app: "projekt1" }));
-app.post("/api/referral", (req, res) => {
-  const user = verifyWebAppInitData(req.body?.initData);
-  if (!user?.id) return res.status(401).json({ error: "Сначала отправьте боту команду /start, затем откройте приложение кнопкой APP прямо в чате с ботом." });
+app.post("/api/telegram-link", (req, res) => {
   if (!botUsername) return res.status(503).json({ error: "Бот ещё запускается. Попробуйте чуть позже." });
-  const userId = String(user.id), count = Number(referralData.counts[userId] || 0);
+  const token = crypto.randomBytes(24).toString("hex");
+  referralData.browserLinks[token] = { createdAt: Date.now(), expiresAt: Date.now() + 15 * 60 * 1000, userId: null };
+  saveReferralData();
+  res.json({ token, botLink: "https://t.me/" + botUsername + "?start=bind_" + token, expiresIn: 900 });
+});
+app.post("/api/telegram-link/status", (req, res) => {
+  const token = String(req.body?.token || "");
+  const binding = referralData.browserLinks[token];
+  if (!binding || binding.expiresAt < Date.now()) return res.status(410).json({ linked: false, error: "Ссылка устарела. Создайте новую." });
+  res.json({ linked: Boolean(binding.userId), userId: binding.userId || null });
+});
+app.post("/api/referral", (req, res) => {
+  const userId = linkedTelegramUser(req);
+  if (!userId) return res.status(401).json({ error: "Сначала привяжите Telegram к магазину кнопкой ниже." });
+  if (!botUsername) return res.status(503).json({ error: "Бот ещё запускается. Попробуйте чуть позже." });
+  const count = Number(referralData.counts[userId] || 0);
   res.json({ link: "https://t.me/" + botUsername + "?start=ref_" + userId, count, goal: 50, eligible: count >= 50 });
+});
+app.get("/api/purchases", (req, res) => {
+  const token = String(req.query.linkToken || "");
+  const binding = referralData.browserLinks[token];
+  if (!binding || !binding.userId || binding.expiresAt < Date.now())
+    return res.status(401).json({ error: "Сначала привяжите Telegram к магазину." });
+  const userId = String(binding.userId);
+  res.json({ purchases: orders.filter(order => String(order.userId) === userId).sort((a,b) => b.createdAt-a.createdAt) });
+});
+app.post("/api/purchases", (req, res) => {
+  const userId = linkedTelegramUser(req);
+  if (!userId) return res.status(401).json({ error: "Сначала привяжите Telegram к магазину." });
+  const items = Array.isArray(req.body?.items) ? req.body.items : [];
+  if (!items.length || items.length > 50) return res.status(400).json({ error: "Корзина пуста или содержит слишком много позиций." });
+  const safeItems = items.map(item => ({
+    title: String(item.title || "Покупка").slice(0, 100),
+    quantity: Math.max(1, Math.min(30, Number(item.quantity) || 1)),
+    priceRub: Math.max(0, Number(item.priceRub) || 0)
+  }));
+  const total = safeItems.reduce((sum, item) => sum + item.priceRub * item.quantity, 0);
+  const order = { id: crypto.randomBytes(8).toString("hex"), userId, items: safeItems, totalRub: Math.round(total*100)/100, status: "Ожидание", createdAt: Date.now() };
+  orders.push(order);
+  saveOrders();
+  res.json({ ok: true, purchase: order });
 });
 
 // Returns Telegram's live gift catalogue, including the official sticker and Star price.
@@ -127,6 +186,18 @@ if (BOT_TOKEN) {
     const telegramUserId = String(ctx.from.id);
     const payload = ctx.match?.trim() || "";
     let referralNotice = "";
+    const bindMatch = payload.match(/^bind_([a-f0-9]{48})$/i);
+    if (bindMatch) {
+      const binding = referralData.browserLinks[bindMatch[1]];
+      if (binding && binding.expiresAt >= Date.now()) {
+        binding.userId = telegramUserId;
+        referralData.telegramBindings[telegramUserId] = bindMatch[1];
+        saveReferralData();
+        referralNotice = "\n\n✅ Telegram успешно привязан к магазину. Вернись на страницу магазина — ссылка и покупки станут доступны.";
+      } else {
+        referralNotice = "\n\n⚠️ Ссылка привязки устарела. Вернись в магазин и создай новую.";
+      }
+    }
     if (!referralData.knownUsers[telegramUserId]) {
       referralData.knownUsers[telegramUserId] = true;
       const match = payload.match(/^ref_(\d{1,20})$/);
