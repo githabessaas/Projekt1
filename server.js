@@ -8,7 +8,7 @@ const { Bot, InlineKeyboard } = require("grammy");
 
 const PORT = Number(process.env.PORT || 8080);
 const BOT_TOKEN = process.env.BOT_TOKEN;
-const APP_URL = process.env.APP_URL;
+const APP_URL = (process.env.APP_URL || "https://projekt1-production.up.railway.app").trim();
 const DATA_DIR = process.env.DATA_DIR || path.join(__dirname, "data");
 const REFERRAL_FILE = path.join(DATA_DIR, "referrals.json");
 const ORDERS_FILE = path.join(DATA_DIR, "orders.json");
@@ -40,7 +40,14 @@ function createPromoCode() {
 }
 const app = express();
 app.use(express.json());
-app.use(express.static(path.join(__dirname, "public")));
+// Always serve the Mini App entry point explicitly and prevent stale HTML caching.
+app.get("/", (_req, res) => {
+  res.set("Cache-Control", "no-store, no-cache, must-revalidate, proxy-revalidate");
+  res.set("Pragma", "no-cache");
+  res.set("Expires", "0");
+  res.sendFile(path.join(__dirname, "public", "index.html"));
+});
+app.use(express.static(path.join(__dirname, "public"), { etag: true, maxAge: "1h" }));
 
 let bot = null;
 let botUsername = null;
