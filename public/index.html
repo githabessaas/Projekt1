@@ -225,8 +225,8 @@
         <article class="gift-card">
           <div class="gift-art">${artMarkup(gift)}</div>
           <span class="gift-name">${escapeHtml(gift.title || gift.name || "Подарок")}</span>
-          <span class="gift-bottom"><span class="price"><span class="star">★</span> ${Number(gift.stars).toLocaleString("ru-RU")} ⭐</span><span class="open-mark">＋</span></span>
-          <button class="add-cart" data-gift-index="${gifts.indexOf(gift)}">＋ <small>${giftQuantity(gift)}</small></button>
+          <span class="gift-bottom"><span class="price"><span class="star">★</span> ${Number(gift.stars).toLocaleString("ru-RU")} ⭐</span></span>
+          <button class="add-cart" data-gift-index="${gifts.indexOf(gift)}">${giftQuantity(gift) >= 30 ? 'Лимит <small>30</small>' : '＋ <small>' + giftQuantity(gift) + '</small>'}</button>
         </article>`).join("");
       hydrateArt(grid);
       grid.querySelectorAll("[data-gift-index]").forEach(button => button.addEventListener("click", () => {
@@ -266,6 +266,7 @@
         const cartNotice = document.getElementById("cartNotice");
         cartNotice.textContent = "Одного вида подарка можно добавить не более 30 штук.";
         cartNotice.classList.add("show");
+        if (button) { button.innerHTML = "Лимит <small>30</small>"; button.title = "Максимум 30 подарков одного вида"; }
         return;
       }
       if (existing) existing.quantity += 1;
@@ -278,7 +279,7 @@
     function updateAddButtonCounts() {
       grid.querySelectorAll("[data-gift-index]").forEach(button => {
         const gift = gifts[Number(button.dataset.giftIndex)];
-        if (gift) button.innerHTML = "＋ <small>" + giftQuantity(gift) + "</small>";
+        if (gift) button.innerHTML = giftQuantity(gift) >= 30 ? "Лимит <small>30</small>" : "＋ <small>" + giftQuantity(gift) + "</small>";
       });
       document.querySelectorAll("[data-plan]").forEach(button => {
         const row = cart.find(item => item.key === "premium:" + button.dataset.plan);
