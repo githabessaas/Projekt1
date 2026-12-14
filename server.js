@@ -2,19 +2,61 @@ require("dotenv").config();
 
 const express = require("express");
 const path = require("path");
+const fs = require("fs");
+const crypto = require("crypto");
 const { Bot } = require("grammy");
 
 const PORT = Number(process.env.PORT || 8080);
 const BOT_TOKEN = process.env.BOT_TOKEN;
 const APP_URL = process.env.APP_URL;
+const DATA_DIR = process.env.DATA_DIR || path.join(__dirname, "data");
+const REFERRAL_FILE = path.join(DATA_DIR, "referrals.json");
+function loadReferralData() {
+  try { return JSON.parse(fs.readFileSync(REFERRAL_FILE, "utf8")); }
+  catch (_) { return { knownUsers: {}, referralsByUser: {}, counts: {} }; }
+}
+let referralData = loadReferralData();
+function saveReferralData() {
+  fs.mkdirSync(DATA_DIR, { recursive: true });
+  const tempFile = REFERRAL_FILE + ".tmp";
+  fs.writeFileSync(tempFile, JSON.stringify(referralData, null, 2));
+  fs.renameSync(tempFile, REFERRAL_FILE);
+}
+function verifyWebAppInitData(initData) {
+  if (!BOT_TOKEN || !initData) return null;
+  const params = new URLSearchParams(initData);
+  const receivedHash = params.get("hash");
+  if (!receivedHash) return null;
+  params.delete("hash");
+  params.delete("signature");
+  const dataCheckString = [...params.entries()].sort(([a], [b]) => a.localeCompare(b))
+    .map(([key, value]) => key + "=" + value).join("\\n");
+  const secretKey = crypto.createHmac("sha256", "WebAppData").update(BOT_TOKEN).digest();
+  const calculatedHash = crypto.createHmac("sha256", secretKey).update(dataCheckString).digest("hex");
+  const a = Buffer.from(receivedHash, "hex"), b = Buffer.from(calculatedHash, "hex");
+  if (a.length !== b.length || !crypto.timingSafeEqual(a, b)) return null;
+  try {
+    const authDate = Number(params.get("auth_date") || 0);
+    if (!authDate || Date.now() / 1000 - authDate > 86400) return null;
+    return JSON.parse(params.get("user") || "null");
+  } catch (_) { return null; }
+}
 
 const app = express();
 app.use(express.json());
 app.use(express.static(path.join(__dirname, "public")));
 
 let bot = null;
+let botUsername = null;
 
 app.get("/health", (_req, res) => res.json({ ok: true, app: "projekt1" }));
+app.post("/api/referral", (req, res) => {
+  const user = verifyWebAppInitData(req.body?.initData);
+  if (!user?.id) return res.status(401).json({ error: "Откройте приложение через Telegram." });
+  if (!botUsername) return res.status(503).json({ error: "Бот ещё запускается. Попробуйте чуть позже." });
+  const userId = String(user.id), count = Number(referralData.counts[userId] || 0);
+  res.json({ link: "https://t.me/" + botUsername + "?start=ref_" + userId, count, goal: 50, eligible: count >= 50 });
+});
 
 // Returns Telegram's live gift catalogue, including the official sticker and Star price.
 app.get("/api/gifts", async (_req, res) => {
@@ -82,11 +124,38 @@ app.get("/api/sticker/:fileId", async (req, res) => {
 if (BOT_TOKEN) {
   bot = new Bot(BOT_TOKEN);
   bot.command("start", async (ctx) => {
-    await ctx.reply("Добро пожаловать! Чтобы открыть магазин подарков Telegram, нажмите кнопку «APP» слева от клавиатуры.");
+    const telegramUserId = String(ctx.from.id);
+    const payload = ctx.match?.trim() || "";
+    let referralNotice = "";
+    if (!referralData.knownUsers[telegramUserId]) {
+      referralData.knownUsers[telegramUserId] = true;
+      const match = payload.match(/^ref_(\\d{1,20})$/);
+      if (match) {
+        const inviterId = match[1];
+        if (inviterId !== telegramUserId && !referralData.referralsByUser[telegramUserId]) {
+          referralData.referralsByUser[telegramUserId] = inviterId;
+          referralData.counts[inviterId] = Number(referralData.counts[inviterId] || 0) + 1;
+          const total = referralData.counts[inviterId];
+          saveReferralData();
+          try {
+            await ctx.api.sendMessage(inviterId, "🎉 По твоей реферальной ссылке перешёл новый пользователь!\\n\\n👥 Всего приглашено: " + total + " из 50\\n" +
+              (total >= 50 ? "🏆 Поздравляем! Тебе доступна награда — Telegram Premium на 3 месяца." :
+              "До Premium на 3 месяца осталось пригласить: " + (50 - total) + "."));
+          } catch (error) { console.error("Could not notify referrer:", error); }
+          referralNotice = "\\n\\nТы перешёл по приглашению. Приятного выбора подарков!";
+        } else if (inviterId === telegramUserId) {
+          referralNotice = "\\n\\nСвою реферальную ссылку использовать нельзя — приглашение не засчитано.";
+        }
+      }
+      saveReferralData();
+    }
+    await ctx.reply("Добро пожаловать! Чтобы открыть магазин подарков Telegram, нажмите кнопку «APP» слева от клавиатуры." + referralNotice);
   });
   bot.catch((err) => console.error("Telegram bot error:", err));
 
   async function startBot() {
+    const me = await bot.api.getMe();
+    botUsername = me.username;
     if (APP_URL && /^https:\/\//i.test(APP_URL)) {
       await bot.api.setChatMenuButton({
         menu_button: { type: "web_app", text: "APP", web_app: { url: APP_URL } }
