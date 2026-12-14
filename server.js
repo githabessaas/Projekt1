@@ -235,8 +235,9 @@ if (BOT_TOKEN) {
   }
 
   startBot().catch((err) => {
-    console.error("Could not start Telegram bot:", err);
-    process.exit(1);
+    console.error("Could not start Telegram bot. The web store will continue running:", err);
+    // Telegram configuration or polling errors must not take the storefront offline.
+    bot = null;
   });
 } else {
   console.warn("BOT_TOKEN is not set. Website will run with a demonstration gift list; live Telegram catalogue is disabled.");
