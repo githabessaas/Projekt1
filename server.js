@@ -138,13 +138,13 @@ if (BOT_TOKEN) {
           const total = referralData.counts[inviterId];
           saveReferralData();
           try {
-            await ctx.api.sendMessage(inviterId, "🎉 По твоей реферальной ссылке перешёл новый пользователь!\\n\\n👥 Всего приглашено: " + total + " из 50\\n" +
+            await ctx.api.sendMessage(inviterId, "🎉 По твоей реферальной ссылке перешёл новый пользователь!\n\n👥 Всего приглашено: " + total + " из 50\n" +
               (total >= 50 ? "🏆 Поздравляем! Тебе доступна награда — Telegram Premium на 3 месяца." :
               "До Premium на 3 месяца осталось пригласить: " + (50 - total) + "."));
           } catch (error) { console.error("Could not notify referrer:", error); }
-          referralNotice = "\\n\\nТы перешёл по приглашению. Приятного выбора подарков!";
+          referralNotice = "\n\nТы перешёл по приглашению. Приятного выбора подарков!";
         } else if (inviterId === telegramUserId) {
-          referralNotice = "\\n\\nСвою реферальную ссылку использовать нельзя — приглашение не засчитано.";
+          referralNotice = "\n\nСвою реферальную ссылку использовать нельзя — приглашение не засчитано.";
         }
       }
       saveReferralData();
