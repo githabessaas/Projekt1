@@ -75,6 +75,7 @@
     .pay.sbp{background:#e9f5ed;color:#16834c}.pay.stars{background:#eaf3ff;color:#1879e8}.pay:active{transform:scale(.99)}
     .notice{display:none;margin-top:12px;padding:11px 12px;border-radius:12px;background:#fff7e6;color:#8a641c;font-size:12px;line-height:1.45}.notice.show{display:block}
     @keyframes bob{0%,100%{transform:translateY(0) rotate(-2deg)}50%{transform:translateY(-7px) rotate(2deg)}}@keyframes spin{to{transform:rotate(360deg)}}@keyframes rise{from{transform:translateY(35px);opacity:.5}to{transform:translateY(0);opacity:1}}
+    .checkout-sheet{text-align:center}.checkout-icon,.payment-top-icon{width:66px;height:66px;margin:5px auto 12px;border-radius:22px;display:grid;place-items:center;background:linear-gradient(145deg,#e9f4ff,#f3eaff);font-size:31px;box-shadow:0 8px 22px rgba(89,112,190,.12);animation:popIn .35s ease-out}.payment-top-icon{font-size:27px;font-weight:900;color:#1879e8}.checkout-copy{font-size:12px;line-height:1.55;color:#7a8495;margin:9px auto 17px;max-width:340px}.checkout-cancel{width:100%;border:0;background:#f1f3f7;color:#697386;border-radius:13px;padding:13px;margin-top:9px;font-size:13px;font-weight:800}.timer-caption{font-size:11px;color:#8b93a3;font-weight:700;margin-top:7px}.payment-timer{font-size:34px;letter-spacing:1px;font-weight:900;color:#202b3d;margin:2px 0 15px;font-variant-numeric:tabular-nums}.bank-card{display:grid;gap:6px;text-align:left;padding:15px;border:1px solid #e6eaf2;border-radius:16px;background:linear-gradient(130deg,#fff,#f7f9ff);margin:12px 0}.bank-card span{font-size:10px;color:#929aaa}.bank-card strong{font-size:15px;color:#252d3d;margin-bottom:6px}.bank-card .phone-number{font-size:21px;letter-spacing:.5px;color:#1679e8;margin:0}.payment-expired{display:none;margin-top:12px;color:#c04c55;background:#fff0f0;padding:10px;border-radius:11px;font-size:12px}.payment-expired.show{display:block}.checkout-sheet .cart-total{margin-top:12px;text-align:left}.checkout-sheet .cart-pay{transition:transform .18s,box-shadow .18s;box-shadow:0 7px 17px rgba(39,135,245,.18)}.checkout-sheet .cart-pay:active{transform:scale(.98)}@keyframes popIn{from{transform:scale(.78);opacity:.3}to{transform:scale(1);opacity:1}}
     @media(min-width:560px){.grid{grid-template-columns:repeat(3,minmax(0,1fr))}.gift-art{height:130px}.overlay{align-items:center}.sheet{border-radius:25px}}
   </style>
 </head>
@@ -89,7 +90,7 @@
       <div class="section-head"><h2>Telegram Premium</h2><span class="hint">Подарочная подписка</span></div>
       <div class="premium-grid" id="premiumGrid"></div>
     </section>
-    <div class="foot">Цены подарков пересчитаны по курсу 15 ⭐ = 48 ₽. Оплата пока не подключена.</div>
+    <div class="foot">Цены подарков пересчитаны по курсу 15 ⭐ = 48 ₽.</div>
   </main>
   <div class="overlay" id="overlay" role="dialog" aria-modal="true" aria-labelledby="modalName">
     <section class="sheet">
@@ -125,6 +126,33 @@
       <div class="cart-total"><span>Итого</span><span id="cartTotal">0 ₽</span></div>
       <button class="cart-pay" id="cartPay">Оплатить</button>
       <div class="notice" id="cartNotice">Оплата пока не подключена.</div>
+    </section>
+  </div>
+  <div class="overlay" id="checkoutConfirmOverlay" role="dialog" aria-modal="true">
+    <section class="sheet checkout-sheet"><div class="sheet-top"><button class="close" id="closeCheckoutConfirm">×</button></div>
+      <div class="checkout-icon">🛍️</div><h3>Подтвердить покупку?</h3>
+      <p class="checkout-copy">Проверь заказ и переходи к оплате. После подтверждения у тебя будет 15 минут.</p>
+      <div class="cart-total"><span>К оплате</span><strong id="confirmTotal">0 ₽</strong></div>
+      <button class="cart-pay" id="confirmCheckout">Подтвердить и перейти к оплате</button>
+      <button class="checkout-cancel" id="backToCart">Вернуться в корзину</button>
+    </section>
+  </div>
+  <div class="overlay" id="paymentOverlay" role="dialog" aria-modal="true">
+    <section class="sheet checkout-sheet"><div class="sheet-top"><button class="close" id="closePayment">×</button></div>
+      <div class="payment-top-icon">₽</div><h3>Оплата заказа</h3>
+      <div class="timer-caption">Время на оплату</div><div class="payment-timer" id="paymentTimer">15:00</div>
+      <div class="bank-card"><span>Банк</span><strong>Т-Банк</strong><span>Номер телефона для перевода</span><strong class="phone-number">79959351914</strong></div>
+      <p class="checkout-copy">Переведи точную сумму заказа по указанным реквизитам. После перевода нажми «Оплатил».</p>
+      <div class="cart-total"><span>Сумма перевода</span><strong id="paymentTotal">0 ₽</strong></div>
+      <button class="cart-pay" id="paymentDone">Я оплатил</button>
+      <button class="checkout-cancel" id="cancelPayment">Отмена оплаты</button>
+      <div class="payment-expired" id="paymentExpired">Время на оплату истекло. Начни оформление заново.</div>
+    </section>
+  </div>
+  <div class="overlay" id="checkoutResultOverlay" role="dialog" aria-modal="true">
+    <section class="sheet checkout-sheet"><div class="checkout-icon" id="resultIcon">✓</div><h3 id="resultTitle">Покупки проходят проверку</h3>
+      <p class="checkout-copy" id="resultText">Ваши покупки проходят проверку, обычно это занимает до 30 минут, пожалуйста ожидайте.</p>
+      <button class="cart-pay" id="resultOkay">Понятно</button>
     </section>
   </div>
   <script>
@@ -350,18 +378,76 @@
     });
     document.getElementById("closeCart").addEventListener("click", () => cartOverlay.classList.remove("show"));
     cartOverlay.addEventListener("click", event => { if (event.target === cartOverlay) cartOverlay.classList.remove("show"); });
+    const confirmOverlay = document.getElementById("checkoutConfirmOverlay");
+    const paymentOverlay = document.getElementById("paymentOverlay");
+    const resultOverlay = document.getElementById("checkoutResultOverlay");
+    let paymentDeadline = 0, paymentTicker = null, checkoutTotal = 0;
+    function totalCartRub() { return cart.reduce((sum,row) => sum + itemPriceRub(row) * row.quantity, 0); }
+    function stopPaymentTimer() { if (paymentTicker) clearInterval(paymentTicker); paymentTicker = null; }
+    function updatePaymentTimer() {
+      const left = Math.max(0, Math.ceil((paymentDeadline - Date.now()) / 1000));
+      document.getElementById("paymentTimer").textContent = String(Math.floor(left/60)).padStart(2,"0") + ":" + String(left%60).padStart(2,"0");
+      const expired = left <= 0;
+      document.getElementById("paymentDone").disabled = expired;
+      document.getElementById("paymentDone").style.opacity = expired ? ".45" : "1";
+      document.getElementById("paymentExpired").classList.toggle("show", expired);
+      if (expired) stopPaymentTimer();
+    }
     document.getElementById("cartPay").addEventListener("click", () => {
-      const total = cart.reduce((sum,row) => sum + itemPriceRub(row) * row.quantity, 0);
-      const cartNotice = document.getElementById("cartNotice");
-      if (!cart.length) {
-        cartNotice.textContent = "Сначала добавьте товары в корзину.";
-      } else if (total < 200) {
-        cartNotice.textContent = "Минимальная сумма заказа — 200 ₽. Добавьте товаров ещё на " + formatRub(200 - total) + ".";
-      } else {
-        cartNotice.textContent = "Корзина соответствует минимальной сумме заказа (200 ₽), но приём оплаты пока не подключён.";
+      const total = totalCartRub(), cartNotice = document.getElementById("cartNotice");
+      if (!cart.length) cartNotice.textContent = "Сначала добавьте товары в корзину.";
+      else if (total < 200) cartNotice.textContent = "Минимальная сумма заказа — 200 ₽. Добавьте товаров ещё на " + formatRub(200-total) + ".";
+      else {
+        cartNotice.classList.remove("show");
+        checkoutTotal = total;
+        document.getElementById("confirmTotal").textContent = formatRub(total);
+        cartOverlay.classList.remove("show");
+        confirmOverlay.classList.add("show");
+        return;
       }
       cartNotice.classList.add("show");
     });
+    function showCheckoutResult(cancelled) {
+      stopPaymentTimer();
+      paymentOverlay.classList.remove("show");
+      confirmOverlay.classList.remove("show");
+      resultOverlay.classList.add("show");
+      document.getElementById("resultIcon").textContent = cancelled ? "×" : "✓";
+      document.getElementById("resultTitle").textContent = cancelled ? "Покупка отменена" : "Покупки проходят проверку";
+      document.getElementById("resultText").textContent = cancelled ? "Ваши покупки отменены." : "Ваши покупки проходят проверку, обычно это занимает до 30 минут, пожалуйста ожидайте.";
+      if (!cancelled) {
+        cart = [];
+        renderCart();
+        updateAddButtonCounts();
+      }
+    }
+    document.getElementById("confirmCheckout").addEventListener("click", () => {
+      if (!cart.length || checkoutTotal < 200) return;
+      document.getElementById("paymentTotal").textContent = formatRub(checkoutTotal);
+      confirmOverlay.classList.remove("show");
+      paymentOverlay.classList.add("show");
+      paymentDeadline = Date.now() + 15*60*1000;
+      updatePaymentTimer();
+      paymentTicker = setInterval(updatePaymentTimer,1000);
+    });
+    document.getElementById("closeCheckoutConfirm").addEventListener("click", () => { confirmOverlay.classList.remove("show"); cartOverlay.classList.add("show"); });
+    document.getElementById("backToCart").addEventListener("click", () => { confirmOverlay.classList.remove("show"); cartOverlay.classList.add("show"); });
+    document.getElementById("closePayment").addEventListener("click", () => showCheckoutResult(true));
+    document.getElementById("cancelPayment").addEventListener("click", () => showCheckoutResult(true));
+    document.getElementById("paymentDone").addEventListener("click", () => {
+      if (Date.now() >= paymentDeadline) return updatePaymentTimer();
+      showCheckoutResult(false);
+    });
+    document.getElementById("resultOkay").addEventListener("click", () => {
+      resultOverlay.classList.remove("show");
+      cartOverlay.classList.remove("show");
+      confirmOverlay.classList.remove("show");
+      paymentOverlay.classList.remove("show");
+      window.scrollTo({top:0,behavior:"smooth"});
+    });
+    [confirmOverlay,paymentOverlay,resultOverlay].forEach(el => el.addEventListener("click", e => {
+      if (e.target === el && el === confirmOverlay) { el.classList.remove("show"); cartOverlay.classList.add("show"); }
+    }));
     function openSelection(item) {
       selected = item;
       recipientUsername = "";
