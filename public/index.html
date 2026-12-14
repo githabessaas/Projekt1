@@ -110,6 +110,7 @@
     let selected = null;
     let activeFilter = "all";
     let recipientUsername = "";
+    let cart = [];
     const premiumPlans = [
       { id: "premium-3", months: 3, priceRub: 1590, theme: "white", label: "3 месяца" },
       { id: "premium-6", months: 6, priceRub: 2100, theme: "gradient", label: "6 месяцев" },
@@ -188,13 +189,17 @@
         return;
       }
       grid.innerHTML = items.map((gift, index) => `
-        <button class="gift-card" data-index="${gifts.indexOf(gift)}">
+        <article class="gift-card">
           <div class="gift-art">${artMarkup(gift)}</div>
           <span class="gift-name">${escapeHtml(gift.title || gift.name || "Подарок")}</span>
-          <span class="gift-bottom"><span class="price"><span class="star">★</span> ${Number(gift.stars).toLocaleString("ru-RU")} ⭐</span><span class="open-mark">›</span></span>
-        </button>`).join("");
+          <span class="gift-bottom"><span class="price"><span class="star">★</span> ${Number(gift.stars).toLocaleString("ru-RU")} ⭐</span><span class="open-mark">＋</span></span>
+          <button class="add-cart" data-gift-index="${gifts.indexOf(gift)}">В корзину</button>
+        </article>`).join("");
       hydrateArt(grid);
-      grid.querySelectorAll(".gift-card").forEach(card => card.addEventListener("click", () => openGift(gifts[Number(card.dataset.index)])));
+      grid.querySelectorAll("[data-gift-index]").forEach(button => button.addEventListener("click", () => {
+        const gift = gifts[Number(button.dataset.giftIndex)];
+        addToCart({ ...gift, type:"gift", title:gift.title || gift.name || "Подарок" }, button);
+      }));
     }
     function premiumStar(theme) {
       const fills = { white: "#ffffff", gradient: "url(#premiumGradient)", gold: "url(#goldGradient)" };
@@ -203,15 +208,52 @@
     }
     function renderPremium() {
       const root = document.getElementById("premiumGrid");
-      root.innerHTML = premiumPlans.map(plan => '<button class="premium-card" data-plan="' + plan.id + '"><div class="premium-symbol">' + premiumStar(plan.theme) + '</div><div class="premium-months">' + plan.label + '</div><div class="premium-cost">' + plan.priceRub.toLocaleString("ru-RU") + ' ₽</div></button>').join("");
-      root.querySelectorAll(".premium-card").forEach(card => card.addEventListener("click", () => {
-        const plan = premiumPlans.find(item => item.id === card.dataset.plan);
-        openSelection({ ...plan, type: "premium", title: "Telegram Premium · " + plan.label, priceRub: plan.priceRub });
+      root.innerHTML = premiumPlans.map(plan => '<article class="premium-card"><div class="premium-symbol">' + premiumStar(plan.theme) + '</div><div class="premium-months">' + plan.label + '</div><div class="premium-cost">' + plan.priceRub.toLocaleString("ru-RU") + ' ₽</div><button class="add-cart" data-plan="' + plan.id + '">В корзину</button></article>').join("");
+      root.querySelectorAll("[data-plan]").forEach(button => button.addEventListener("click", () => {
+        const plan = premiumPlans.find(item => item.id === button.dataset.plan);
+        addToCart({ ...plan, type:"premium", title:"Telegram Premium · " + plan.label, priceRub:plan.priceRub }, button);
       }));
     }
     function openGift(gift) {
-      openSelection({ ...gift, type: "gift", title: gift.title || gift.name || "Подарок" });
+      addToCart({ ...gift, type:"gift", title:gift.title || gift.name || "Подарок" });
     }
+    function itemPriceRub(item) {
+      return item.type === "premium" ? Number(item.priceRub) : Number(item.stars) * 20 / 15;
+    }
+    function formatRub(value) {
+      return value.toLocaleString("ru-RU", {minimumFractionDigits:2, maximumFractionDigits:2}) + " ₽";
+    }
+    function addToCart(item, button) {
+      const key = item.type + ":" + (item.id ?? item.months ?? item.title);
+      const existing = cart.find(row => row.key === key);
+      if (existing) existing.quantity += 1;
+      else cart.push({ ...item, key, quantity:1 });
+      renderCart();
+      if (button) { button.textContent = "Добавлено ✓"; button.classList.add("added"); }
+      if (tg?.HapticFeedback) tg.HapticFeedback.impactOccurred("light");
+    }
+    function renderCart() {
+      const count = cart.reduce((sum,row) => sum + row.quantity, 0);
+      document.getElementById("cartCount").textContent = count;
+      const list = document.getElementById("cartList");
+      if (!cart.length) list.innerHTML = '<div class="cart-empty">Корзина пока пуста.<br>Добавьте понравившиеся товары из каталога.</div>';
+      else list.innerHTML = cart.map(row => '<div class="cart-row"><div class="cart-row-art">' + (row.type === "premium" ? "⭐" : escapeHtml(row.emoji || "🎁")) + '</div><div class="cart-row-info"><div class="cart-row-name">' + escapeHtml(row.title) + (row.quantity > 1 ? ' × ' + row.quantity : '') + '</div><div class="cart-row-price">' + (row.type === "premium" ? formatRub(row.priceRub) : Number(row.stars).toLocaleString("ru-RU") + ' ⭐ · ' + formatRub(itemPriceRub(row))) + '</div></div><button class="remove-cart" data-remove="' + escapeHtml(row.key) + '">Убрать</button></div>').join("");
+      const total = cart.reduce((sum,row) => sum + itemPriceRub(row) * row.quantity, 0);
+      document.getElementById("cartTotal").textContent = formatRub(total);
+      list.querySelectorAll("[data-remove]").forEach(btn => btn.addEventListener("click", () => {
+        cart = cart.filter(row => row.key !== btn.dataset.remove);
+        renderCart();
+      }));
+    }
+    const cartOverlay = document.getElementById("cartOverlay");
+    document.getElementById("openCart").addEventListener("click", () => {
+      renderCart();
+      document.getElementById("cartNotice").classList.remove("show");
+      cartOverlay.classList.add("show");
+    });
+    document.getElementById("closeCart").addEventListener("click", () => cartOverlay.classList.remove("show"));
+    cartOverlay.addEventListener("click", event => { if (event.target === cartOverlay) cartOverlay.classList.remove("show"); });
+    document.getElementById("cartPay").addEventListener("click", () => document.getElementById("cartNotice").classList.add("show"));
     function openSelection(item) {
       selected = item;
       recipientUsername = "";
