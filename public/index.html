@@ -520,8 +520,8 @@
         if (!response.ok) throw new Error(data.error || "Не удалось сохранить покупку.");
         showCheckoutResult(false);
       } catch (error) {
-        document.getElementById("resultText").textContent = error.message + " Открой «Бонус» и привяжи Telegram, затем повтори.";
         showCheckoutResult(true);
+        document.getElementById("resultText").textContent = error.message + " Открой «Бонус» и привяжи Telegram, затем повтори.";
       }
     });
     document.getElementById("resultOkay").addEventListener("click", () => {
