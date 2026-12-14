@@ -81,7 +81,7 @@
 </head>
 <body>
   <main class="wrap">
-    <header class="top"><div class="brand">GIFT<span>MARKET</span></div><div class="top-actions"><button class="bonus-trigger" id="openBonus">✦ Бонус</button><button class="cart-trigger" id="openCart">Корзина <span class="cart-count" id="cartCount">0</span></button></div></header>
+    <header class="top"><div class="brand">GIFT<span>MARKET</span></div><div class="top-actions"><button class="bonus-trigger" id="openBonus">✦ Бонус</button><button class="cart-trigger" id="openPurchases">Мои покупки</button><button class="cart-trigger" id="openCart">Корзина <span class="cart-count" id="cartCount">0</span></button></div></header>
     <section class="hero"><div class="eyebrow">Магазин подарков</div><h1>Выбирай подарок<br>для близких</h1></section>
     <div class="section-head"><h2>Каталог подарков</h2><span class="hint" id="catalogCount">Загрузка…</span></div>
     <nav class="filters"><button class="filter active" data-filter="all">Все подарки</button><button class="filter" data-filter="cheap">До 50 ⭐</button><button class="filter" data-filter="premium">От 50 ⭐</button></nav>
@@ -116,6 +116,7 @@
       <div class="bonus-hero"><div class="bonus-kicker">Подарок за приглашения</div><h2 id="bonusTitle">Получи Premium на 3 месяца</h2><p>Приглашай друзей в Gift Market по своей ссылке и открывай награду за 50 приглашённых.</p></div>
       <div class="bonus-progress-wrap"><div class="bonus-progress-label"><span>Твой прогресс</span><span id="bonusProgressText">0 / 50</span></div><div class="bonus-progress"><div class="bonus-progress-fill" id="bonusProgressFill"></div></div><div class="bonus-count" id="bonusCountText">Пригласи 50 друзей, чтобы получить награду.</div></div>
       <div class="bonus-reward"><div class="bonus-reward-icon">★</div><div><strong>Telegram Premium · 3 месяца</strong><span>Награда открывается после 50 уникальных приглашённых</span></div></div>
+      <div class="bonus-status" id="telegramBindStatus">Для реферальной ссылки привяжи Telegram к магазину.</div><button class="my-link" id="bindTelegram">🔗　Привязать Telegram</button><div class="bonus-link" id="telegramBindLink"></div>
       <button class="my-link" id="myReferralLink">↗　Моя ссылка</button><div class="bonus-link" id="bonusLink"></div><div class="bonus-status" id="bonusStatus"></div>
     </section>
   </div>
@@ -126,6 +127,14 @@
       <div class="cart-total"><span>Итого</span><span id="cartTotal">0 ₽</span></div>
       <button class="cart-pay" id="cartPay">Оплатить</button>
       <div class="notice" id="cartNotice">Оплата пока не подключена.</div>
+    </section>
+  </div>
+  <div class="overlay" id="purchasesOverlay" role="dialog" aria-modal="true" aria-labelledby="purchasesTitle">
+    <section class="sheet">
+      <div class="sheet-top"><button class="close" id="closePurchases" aria-label="Закрыть">×</button></div>
+      <h3 id="purchasesTitle">Мои покупки</h3>
+      <div class="bonus-status" id="purchasesStatus">Загрузка списка…</div>
+      <div class="cart-list" id="purchasesList"></div>
     </section>
   </div>
   <div class="overlay" id="checkoutConfirmOverlay" role="dialog" aria-modal="true">
@@ -330,6 +339,47 @@
     }
     const bonusOverlay = document.getElementById("bonusOverlay");
     let referralUrl = "";
+    let telegramLinkToken = localStorage.getItem("giftMarketTelegramLinkToken") || "";
+    let bindPollTimer = null;
+    async function createTelegramBinding() {
+      const status = document.getElementById("telegramBindStatus");
+      status.textContent = "Создаём защищённую ссылку…";
+      try {
+        const response = await fetch("/api/telegram-link", {method:"POST",headers:{"Content-Type":"application/json"},body:"{}"});
+        const data = await response.json();
+        if (!response.ok) throw new Error(data.error || "Не удалось создать ссылку.");
+        telegramLinkToken = data.token;
+        localStorage.setItem("giftMarketTelegramLinkToken", telegramLinkToken);
+        const box = document.getElementById("telegramBindLink");
+        box.innerHTML = "";
+        const link = document.createElement("a");
+        link.href = data.botLink; link.textContent = "Открыть Telegram и подтвердить привязку"; link.target = "_blank"; link.rel = "noopener";
+        box.appendChild(link); box.classList.add("show");
+        status.textContent = "Открой ссылку, нажми START в боте, затем вернись сюда.";
+        if (bindPollTimer) clearInterval(bindPollTimer);
+        bindPollTimer = setInterval(checkTelegramBinding, 2000);
+        window.open(data.botLink, "_blank");
+      } catch (error) { status.textContent = error.message; }
+    }
+    async function checkTelegramBinding() {
+      if (!telegramLinkToken) return;
+      try {
+        const response = await fetch("/api/telegram-link/status", {method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({token:telegramLinkToken})});
+        const data = await response.json();
+        if (data.linked) {
+          if (bindPollTimer) clearInterval(bindPollTimer);
+          bindPollTimer = null;
+          document.getElementById("telegramBindStatus").textContent = "✅ Telegram привязан. Теперь реферальная ссылка доступна.";
+          document.getElementById("telegramBindLink").classList.remove("show");
+          await loadReferralInfo();
+        } else if (!response.ok) {
+          if (bindPollTimer) clearInterval(bindPollTimer);
+          document.getElementById("telegramBindStatus").textContent = data.error || "Создай новую ссылку привязки.";
+        }
+      } catch (_) {}
+    }
+    document.getElementById("bindTelegram").addEventListener("click", createTelegramBinding);
+    if (telegramLinkToken) checkTelegramBinding();
     document.getElementById("openBonus").addEventListener("click", () => {
       bonusOverlay.classList.add("show");
       document.getElementById("bonusStatus").textContent = "";
@@ -342,7 +392,7 @@
     bonusOverlay.addEventListener("click", event => { if (event.target === bonusOverlay) bonusOverlay.classList.remove("show"); });
     async function loadReferralInfo() {
       try {
-        const response = await fetch("/api/referral", {method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({initData:tg?.initData || ""})});
+        const response = await fetch("/api/referral", {method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({initData:tg?.initData || "",linkToken:telegramLinkToken})});
         const data = await response.json();
         if (!response.ok) throw new Error(data.error || "Не удалось загрузить реферальную статистику.");
         referralUrl = data.link;
@@ -359,7 +409,10 @@
     document.getElementById("myReferralLink").addEventListener("click", async () => {
       const status = document.getElementById("bonusStatus"), linkBox = document.getElementById("bonusLink");
       if (!referralUrl) await loadReferralInfo();
-      if (!referralUrl) return;
+      if (!referralUrl) {
+        status.textContent = "Сначала привяжи Telegram кнопкой выше.";
+        return;
+      }
       linkBox.textContent = referralUrl;
       linkBox.classList.add("show");
       try {
@@ -369,6 +422,28 @@
         } else status.textContent = "Нажми и удерживай ссылку, чтобы скопировать её.";
       } catch (_) { status.textContent = "Твоя персональная ссылка готова — скопируй её выше."; }
     });
+
+    const purchasesOverlay = document.getElementById("purchasesOverlay");
+    document.getElementById("openPurchases").addEventListener("click", async () => {
+      purchasesOverlay.classList.add("show");
+      const list = document.getElementById("purchasesList"), status = document.getElementById("purchasesStatus");
+      list.innerHTML = "";
+      if (!telegramLinkToken) {
+        status.textContent = "Сначала открой «Бонус» и привяжи Telegram к магазину.";
+        return;
+      }
+      status.textContent = "Загружаем покупки…";
+      try {
+        const response = await fetch("/api/purchases?linkToken=" + encodeURIComponent(telegramLinkToken));
+        if (response.status === 401) throw new Error("Привяжи Telegram в разделе «Бонус», чтобы видеть покупки.");
+        const data = await response.json();
+        const rows = data.purchases || [];
+        status.textContent = rows.length ? "Всего заказов: " + rows.length : "Покупок пока нет.";
+        list.innerHTML = rows.map(order => '<div class="cart-row"><div class="cart-row-art">🎁</div><div class="cart-row-info"><div class="cart-row-name">' + order.items.map(item => item.title + (item.quantity > 1 ? " × " + item.quantity : "")).join(", ") + '</div><div class="cart-row-price">' + Number(order.totalRub).toLocaleString("ru-RU") + ' ₽ · ' + new Date(order.createdAt).toLocaleString("ru-RU") + '</div><div class="cart-row-price">Статус: <b>' + (order.status === "Подтверждено" ? "Подтверждено" : "Ожидание") + '</b></div></div></div>').join("");
+      } catch (error) { status.textContent = error.message; }
+    });
+    document.getElementById("closePurchases").addEventListener("click", () => purchasesOverlay.classList.remove("show"));
+    purchasesOverlay.addEventListener("click", event => { if (event.target === purchasesOverlay) purchasesOverlay.classList.remove("show"); });
 
     const cartOverlay = document.getElementById("cartOverlay");
     document.getElementById("openCart").addEventListener("click", () => {
@@ -434,9 +509,20 @@
     document.getElementById("backToCart").addEventListener("click", () => { confirmOverlay.classList.remove("show"); cartOverlay.classList.add("show"); });
     document.getElementById("closePayment").addEventListener("click", () => showCheckoutResult(true));
     document.getElementById("cancelPayment").addEventListener("click", () => showCheckoutResult(true));
-    document.getElementById("paymentDone").addEventListener("click", () => {
+    document.getElementById("paymentDone").addEventListener("click", async () => {
       if (Date.now() >= paymentDeadline) return updatePaymentTimer();
-      showCheckoutResult(false);
+      try {
+        const response = await fetch("/api/purchases", {method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({
+          initData:tg?.initData || "", linkToken:telegramLinkToken,
+          items:cart.map(row => ({title:row.title,quantity:row.quantity,priceRub:itemPriceRub(row)}))
+        })});
+        const data = await response.json();
+        if (!response.ok) throw new Error(data.error || "Не удалось сохранить покупку.");
+        showCheckoutResult(false);
+      } catch (error) {
+        document.getElementById("resultText").textContent = error.message + " Открой «Бонус» и привяжи Telegram, затем повтори.";
+        showCheckoutResult(true);
+      }
     });
     document.getElementById("resultOkay").addEventListener("click", () => {
       resultOverlay.classList.remove("show");
