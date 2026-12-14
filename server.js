@@ -41,7 +41,7 @@ function linkedTelegramUser(req) {
   if (initUser?.id) return String(initUser.id);
   const token = String(req.body?.linkToken || "");
   const binding = referralData.browserLinks[token];
-  if (!binding || !binding.userId || binding.expiresAt < Date.now()) return null;
+  if (!binding || !binding.userId || (!binding.userId && binding.expiresAt < Date.now())) return null;
   return String(binding.userId);
 }
 function verifyWebAppInitData(initData) {
@@ -82,7 +82,7 @@ app.post("/api/telegram-link", (req, res) => {
 app.post("/api/telegram-link/status", (req, res) => {
   const token = String(req.body?.token || "");
   const binding = referralData.browserLinks[token];
-  if (!binding || binding.expiresAt < Date.now()) return res.status(410).json({ linked: false, error: "Ссылка устарела. Создайте новую." });
+  if (!binding || (!binding.userId && binding.expiresAt < Date.now())) return res.status(410).json({ linked: false, error: "Ссылка устарела. Создайте новую." });
   res.json({ linked: Boolean(binding.userId), userId: binding.userId || null });
 });
 app.post("/api/referral", (req, res) => {
@@ -95,7 +95,7 @@ app.post("/api/referral", (req, res) => {
 app.get("/api/purchases", (req, res) => {
   const token = String(req.query.linkToken || "");
   const binding = referralData.browserLinks[token];
-  if (!binding || !binding.userId || binding.expiresAt < Date.now())
+  if (!binding || !binding.userId)
     return res.status(401).json({ error: "Сначала привяжите Telegram к магазину." });
   const userId = String(binding.userId);
   res.json({ purchases: orders.filter(order => String(order.userId) === userId).sort((a,b) => b.createdAt-a.createdAt) });
