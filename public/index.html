@@ -61,7 +61,7 @@
 <body>
   <main class="wrap">
     <header class="top"><div class="brand">GIFT<span>MARKET</span></div><div class="top-actions"><div class="pill">TELEGRAM GIFTS</div><button class="cart-trigger" id="openCart">Корзина <span class="cart-count" id="cartCount">0</span></button></div></header>
-    <section class="hero"><div class="eyebrow">Магазин подарков</div><h1>Выбирай подарок<br>для близких</h1><p class="sub">Оригинальные подарки Telegram с ценами в звёздах.</p></section>
+    <section class="hero"><div class="eyebrow">Магазин подарков</div><h1>Выбирай подарок<br>для близких</h1></section>
     <div class="section-head"><h2>Каталог подарков</h2><span class="hint" id="catalogCount">Загрузка…</span></div>
     <nav class="filters"><button class="filter active" data-filter="all">Все подарки</button><button class="filter" data-filter="cheap">До 50 ⭐</button><button class="filter" data-filter="premium">От 50 ⭐</button></nav>
     <section class="grid" id="giftGrid"><div class="state" style="grid-column:1/-1"><div class="spinner"></div>Загружаем подарки Telegram…</div></section>
@@ -226,6 +226,12 @@
     function addToCart(item, button) {
       const key = item.type + ":" + (item.id ?? item.months ?? item.title);
       const existing = cart.find(row => row.key === key);
+      if (existing && item.type === "gift" && existing.quantity >= 30) {
+        const cartNotice = document.getElementById("cartNotice");
+        cartNotice.textContent = "Одного вида подарка можно добавить не более 30 штук.";
+        cartNotice.classList.add("show");
+        return;
+      }
       if (existing) existing.quantity += 1;
       else cart.push({ ...item, key, quantity:1 });
       renderCart();
@@ -253,7 +259,18 @@
     });
     document.getElementById("closeCart").addEventListener("click", () => cartOverlay.classList.remove("show"));
     cartOverlay.addEventListener("click", event => { if (event.target === cartOverlay) cartOverlay.classList.remove("show"); });
-    document.getElementById("cartPay").addEventListener("click", () => document.getElementById("cartNotice").classList.add("show"));
+    document.getElementById("cartPay").addEventListener("click", () => {
+      const total = cart.reduce((sum,row) => sum + itemPriceRub(row) * row.quantity, 0);
+      const cartNotice = document.getElementById("cartNotice");
+      if (!cart.length) {
+        cartNotice.textContent = "Сначала добавьте товары в корзину.";
+      } else if (total < 200) {
+        cartNotice.textContent = "Минимальная сумма заказа — 200 ₽. Добавьте товаров ещё на " + formatRub(200 - total) + ".";
+      } else {
+        cartNotice.textContent = "Корзина соответствует минимальной сумме заказа (200 ₽), но приём оплаты пока не подключён.";
+      }
+      cartNotice.classList.add("show");
+    });
     function openSelection(item) {
       selected = item;
       recipientUsername = "";
