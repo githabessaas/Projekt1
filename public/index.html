@@ -30,6 +30,17 @@
     .gift-bottom{display:flex;align-items:center;justify-content:space-between;gap:5px}.price{font-size:13px;font-weight:800;color:#202b3d}.price .star{color:#e6a51a}
     .open-mark{width:24px;height:24px;border-radius:50%;display:grid;place-items:center;background:#edf5ff;color:#2787f5;font-size:16px}
     .state{padding:27px 15px;text-align:center;background:#fff;border:1px solid var(--line);border-radius:18px;color:var(--muted);font-size:13px;line-height:1.5}.spinner{width:24px;height:24px;border:3px solid #e6edf7;border-top-color:var(--blue);border-radius:50%;animation:spin .8s linear infinite;margin:0 auto 10px}
+    .premium-section{margin-top:28px}.premium-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+    .premium-card{border:1px solid #edf0f5;background:#fff;border-radius:19px;padding:13px 8px 14px;text-align:center;box-shadow:var(--shadow);cursor:pointer;transition:transform .18s;min-width:0}
+    .premium-card:active{transform:scale(.97)}.premium-symbol{height:92px;display:grid;place-items:center;position:relative}
+    .premium-symbol svg{width:72px;height:72px;filter:drop-shadow(0 7px 8px rgba(40,70,120,.15));animation:bob 3s ease-in-out infinite}
+    .premium-card:nth-child(2) .premium-symbol svg{animation-delay:.3s}.premium-card:nth-child(3) .premium-symbol svg{animation-delay:.6s}
+    .premium-months{font-size:13px;font-weight:800;margin:6px 0 5px}.premium-cost{font-size:11px;color:#778196;font-weight:700}
+    .recipient-step{margin:3px 0 13px}.recipient-step label{display:block;font-size:13px;font-weight:750;margin:0 0 8px}
+    .recipient-step input{width:100%;border:1px solid #dfe5ef;border-radius:13px;padding:14px 13px;font:inherit;font-size:15px;outline:none;background:#f9fbfe;color:#202431}
+    .recipient-step input:focus{border-color:#82b8f5;box-shadow:0 0 0 3px #e8f3ff}.recipient-help{font-size:11px;color:#8a93a3;margin:7px 2px 0;line-height:1.4}
+    .continue{width:100%;border:0;border-radius:14px;padding:14px;background:#2787f5;color:#fff;font-size:14px;font-weight:800;margin-top:12px}
+    .payment-actions{display:none}.payment-actions.show{display:block}
     .foot{text-align:center;color:#a1a7b3;font-size:10px;margin-top:22px}
     .overlay{position:fixed;inset:0;z-index:10;background:rgba(28,36,52,.38);display:none;align-items:flex-end;justify-content:center;padding:12px}.overlay.show{display:flex}
     .sheet{width:min(100%,520px);background:#fff;border-radius:25px 25px 20px 20px;padding:17px 18px calc(19px + env(safe-area-inset-bottom));box-shadow:0 15px 60px rgba(23,35,58,.2);animation:rise .23s ease-out}
@@ -51,6 +62,10 @@
     <div class="section-head"><h2>Каталог подарков</h2><span class="hint" id="catalogCount">Загрузка…</span></div>
     <nav class="filters"><button class="filter active" data-filter="all">Все подарки</button><button class="filter" data-filter="cheap">До 50 ⭐</button><button class="filter" data-filter="premium">От 50 ⭐</button></nav>
     <section class="grid" id="giftGrid"><div class="state" style="grid-column:1/-1"><div class="spinner"></div>Загружаем подарки Telegram…</div></section>
+    <section class="premium-section">
+      <div class="section-head"><h2>Telegram Premium</h2><span class="hint">Подарочная подписка</span></div>
+      <div class="premium-grid" id="premiumGrid"></div>
+    </section>
     <div class="foot">Цены и наличие синхронизируются с каталогом Telegram</div>
   </main>
   <div class="overlay" id="overlay" role="dialog" aria-modal="true" aria-labelledby="modalName">
@@ -58,8 +73,16 @@
       <div class="sheet-top"><button class="close" id="closeModal" aria-label="Закрыть">×</button></div>
       <div class="selected-art" id="selectedArt"></div>
       <h3 id="modalName">Подарок</h3><div class="sheet-price">Стоимость: <b id="modalPrice">— ⭐</b></div>
-      <button class="pay sbp" id="sbpButton">↗　Оплатить по СБП</button>
-      <button class="pay stars" id="starsButton">⭐　Оплатить звёздами</button>
+      <div class="recipient-step" id="recipientStep">
+        <label for="recipientUsername">Telegram username получателя</label>
+        <input id="recipientUsername" type="text" placeholder="@username" autocomplete="off" autocapitalize="none" spellcheck="false">
+        <p class="recipient-help">Укажите username аккаунта, которому нужно отправить подарок или Premium.</p>
+        <button class="continue" id="continueToPayment">Продолжить</button>
+      </div>
+      <div class="payment-actions" id="paymentActions">
+        <button class="pay sbp" id="sbpButton">↗　Оплатить по СБП</button>
+        <button class="pay stars" id="starsButton">⭐　Оплатить звёздами</button>
+      </div>
       <div class="notice" id="paymentNotice"></div>
     </section>
   </div>
@@ -74,6 +97,12 @@
     let gifts = [];
     let selected = null;
     let activeFilter = "all";
+    let recipientUsername = "";
+    const premiumPlans = [
+      { id: "premium-3", months: 3, stars: 1000, theme: "white", label: "3 месяца" },
+      { id: "premium-6", months: 6, stars: 1500, theme: "gradient", label: "6 месяцев" },
+      { id: "premium-12", months: 12, stars: 2500, theme: "gold", label: "12 месяцев" }
+    ];
     const officialGiftNames = {
       "5170145012310081615":"Сердечко",
       "5170233102089322756":"Мишка",
@@ -155,29 +184,64 @@
       hydrateArt(grid);
       grid.querySelectorAll(".gift-card").forEach(card => card.addEventListener("click", () => openGift(gifts[Number(card.dataset.index)])));
     }
+    function premiumStar(theme) {
+      const fills = { white: "#ffffff", gradient: "url(#premiumGradient)", gold: "url(#goldGradient)" };
+      const stroke = theme === "white" ? "#aebbd0" : "none";
+      return '<svg viewBox="0 0 100 100" aria-hidden="true"><defs><linearGradient id="premiumGradient" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#65d9ff"/><stop offset=".48" stop-color="#8a7cff"/><stop offset="1" stop-color="#ed77d8"/></linearGradient><linearGradient id="goldGradient" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#fff0a8"/><stop offset=".48" stop-color="#e6b84f"/><stop offset="1" stop-color="#a96b19"/></linearGradient></defs><path d="M50 7 61 36 92 39 68 59 75 90 50 73 25 90 32 59 8 39 39 36Z" fill="' + fills[theme] + '" stroke="' + stroke + '" stroke-width="2.5" stroke-linejoin="round"/>' + (theme === "white" ? '<path d="M50 73 75 90 68 59" fill="#e8eef8"/>' : '') + '<path d="M76 17 82 25 91 27 84 33 85 42 77 37 69 41 72 32 66 25 75 25Z" fill="' + (theme === "gold" ? "#fff3c4" : "#ffffff") + '" opacity=".9"/></svg>';
+    }
+    function renderPremium() {
+      const root = document.getElementById("premiumGrid");
+      root.innerHTML = premiumPlans.map(plan => '<button class="premium-card" data-plan="' + plan.id + '"><div class="premium-symbol">' + premiumStar(plan.theme) + '</div><div class="premium-months">' + plan.label + '</div><div class="premium-cost">' + plan.stars.toLocaleString("ru-RU") + ' ⭐</div></button>').join("");
+      root.querySelectorAll(".premium-card").forEach(card => card.addEventListener("click", () => {
+        const plan = premiumPlans.find(item => item.id === card.dataset.plan);
+        openSelection({ ...plan, type: "premium", title: "Telegram Premium · " + plan.label, stars: plan.stars });
+      }));
+    }
     function openGift(gift) {
-      selected = gift;
-      const title = gift.title || gift.name || "Подарок";
-      document.getElementById("modalName").textContent = title;
-      document.getElementById("modalPrice").textContent = Number(gift.stars).toLocaleString("ru-RU") + " ⭐";
-      art.innerHTML = artMarkup(gift, true);
-      hydrateArt(art);
+      openSelection({ ...gift, type: "gift", title: gift.title || gift.name || "Подарок" });
+    }
+    function openSelection(item) {
+      selected = item;
+      recipientUsername = "";
+      document.getElementById("recipientUsername").value = "";
+      document.getElementById("recipientStep").style.display = "block";
+      document.getElementById("paymentActions").classList.remove("show");
+      document.getElementById("modalName").textContent = item.title;
+      document.getElementById("modalPrice").textContent = Number(item.stars).toLocaleString("ru-RU") + " ⭐";
+      if (item.type === "premium") art.innerHTML = premiumStar(item.theme);
+      else { art.innerHTML = artMarkup(item, true); hydrateArt(art); }
       notice.classList.remove("show");
       notice.textContent = "";
       overlay.classList.add("show");
+      setTimeout(() => document.getElementById("recipientUsername").focus(), 180);
     }
-    function closeGift() { overlay.classList.remove("show"); selected = null; }
+    document.getElementById("continueToPayment").addEventListener("click", () => {
+      if (!selected) return;
+      const raw = document.getElementById("recipientUsername").value.trim();
+      const username = raw.replace(/^@+/, "");
+      if (!/^[A-Za-z0-9_]{5,32}$/.test(username)) {
+        notice.textContent = "Введите корректный Telegram username: от 5 до 32 символов, латинские буквы, цифры и подчёркивание.";
+        notice.classList.add("show");
+        return;
+      }
+      recipientUsername = "@" + username;
+      document.getElementById("recipientStep").style.display = "none";
+      document.getElementById("paymentActions").classList.add("show");
+      notice.textContent = "Получатель: " + recipientUsername + ". Выберите способ оплаты.";
+      notice.classList.add("show");
+    });
+    function closeGift() { overlay.classList.remove("show"); selected = null; recipientUsername = ""; }
     document.getElementById("closeModal").addEventListener("click", closeGift);
     overlay.addEventListener("click", event => { if (event.target === overlay) closeGift(); });
     document.addEventListener("keydown", event => { if (event.key === "Escape") closeGift(); });
     document.getElementById("sbpButton").addEventListener("click", () => {
       if (!selected) return;
-      notice.textContent = "Подарок выбран. Приём оплаты по СБП ещё не подключён — для него нужны платёжный провайдер и ключи магазина.";
+      notice.textContent = "Заказ: " + selected.title + " для " + recipientUsername + ". Оплата по СБП пока не подключена — нужны ключи платёжного провайдера.";
       notice.classList.add("show");
     });
     document.getElementById("starsButton").addEventListener("click", () => {
       if (!selected) return;
-      notice.textContent = "Подарок выбран. Для запуска оплаты звёздами нужно подключить Telegram Payments и сценарий отправки подарка получателю.";
+      notice.textContent = "Заказ: " + selected.title + " для " + recipientUsername + ". Для реального списания звёзд и отправки подарка нужно подключить серверный платёжный сценарий Telegram.";
       notice.classList.add("show");
     });
     document.querySelectorAll(".filter").forEach(button => button.addEventListener("click", () => {
@@ -206,6 +270,7 @@
         document.getElementById("catalogCount").textContent = "Ошибка";
       }
     }
+    renderPremium();
     loadGifts();
   </script>
 </body>
