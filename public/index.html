@@ -74,6 +74,19 @@
     let gifts = [];
     let selected = null;
     let activeFilter = "all";
+    const officialGiftNames = {
+      "5170145012310081615":"Сердечко",
+      "5170233102089322756":"Мишка",
+      "5170250947678437525":"Подарок",
+      "5168103777563050263":"Роза",
+      "5170144170496491616":"Торт",
+      "5170314324215857265":"Букет цветов",
+      "5170564780938756245":"Ракета",
+      "6028601630662853006":"Шампанское",
+      "5168043875654172773":"Кубок",
+      "5170690322832818290":"Бриллиантовое кольцо",
+      "5170521118301225164":"Самоцвет"
+    };
 
     function escapeHtml(value) {
       return String(value ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
@@ -92,6 +105,24 @@
         const response = await fetch("/api/sticker/" + encodeURIComponent(fileId));
         if (!response.ok) throw new Error("sticker unavailable");
         const bytes = new Uint8Array(await response.arrayBuffer());
+        const contentType = response.headers.get("content-type") || "";
+        if (!container.isConnected) return;
+        container.innerHTML = "";
+        if (contentType.includes("image/")) {
+          const img = document.createElement("img");
+          img.src = URL.createObjectURL(new Blob([bytes], {type: contentType}));
+          img.style.cssText = "width:100%;height:100%;object-fit:contain";
+          container.appendChild(img);
+          return;
+        }
+        if (contentType.includes("video/")) {
+          const video = document.createElement("video");
+          video.src = URL.createObjectURL(new Blob([bytes], {type: contentType}));
+          video.autoplay = true; video.loop = true; video.muted = true; video.playsInline = true;
+          video.style.cssText = "width:100%;height:100%;object-fit:contain";
+          container.appendChild(video);
+          return;
+        }
         let jsonText;
         if (typeof DecompressionStream !== "undefined") {
           const stream = new Blob([bytes]).stream().pipeThrough(new DecompressionStream("gzip"));
@@ -100,8 +131,6 @@
           jsonText = new TextDecoder().decode(pako.ungzip(bytes));
         }
         const data = JSON.parse(jsonText);
-        if (!container.isConnected) return;
-        container.innerHTML = "";
         lottie.loadAnimation({ container, renderer: "svg", loop: true, autoplay: true, animationData: data });
       } catch (_) {
         container.innerHTML = '<span class="emoji">🎁</span>';
@@ -164,7 +193,7 @@
         const data = await response.json();
         gifts = (data.gifts || []).map(gift => ({
           ...gift,
-          title: gift.title || gift.name || "Подарок"
+          title: officialGiftNames[String(gift.id)] || gift.title || gift.name || "Подарок"
         }));
         if (!gifts.length) throw new Error("empty catalog");
         render();
