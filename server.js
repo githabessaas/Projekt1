@@ -250,4 +250,4 @@ if (BOT_TOKEN) {
   console.warn("BOT_TOKEN is not set. Website will run with a demonstration gift list; live Telegram catalogue is disabled.");
 }
 
-app.listen(PORT, () => console.log(`Projekt1 server listening on port ${PORT}`));
+app.listen(PORT, "0.0.0.0", () => console.log(`Projekt1 server listening on 0.0.0.0:${PORT}`));
