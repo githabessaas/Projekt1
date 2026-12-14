@@ -99,9 +99,9 @@
     let activeFilter = "all";
     let recipientUsername = "";
     const premiumPlans = [
-      { id: "premium-3", months: 3, stars: 1000, theme: "white", label: "3 месяца" },
-      { id: "premium-6", months: 6, stars: 1500, theme: "gradient", label: "6 месяцев" },
-      { id: "premium-12", months: 12, stars: 2500, theme: "gold", label: "12 месяцев" }
+      { id: "premium-3", months: 3, priceRub: 1590, theme: "white", label: "3 месяца" },
+      { id: "premium-6", months: 6, priceRub: 2100, theme: "gradient", label: "6 месяцев" },
+      { id: "premium-12", months: 12, priceRub: 3390, theme: "gold", label: "12 месяцев" }
     ];
     const officialGiftNames = {
       "5170145012310081615":"Сердечко",
@@ -191,10 +191,10 @@
     }
     function renderPremium() {
       const root = document.getElementById("premiumGrid");
-      root.innerHTML = premiumPlans.map(plan => '<button class="premium-card" data-plan="' + plan.id + '"><div class="premium-symbol">' + premiumStar(plan.theme) + '</div><div class="premium-months">' + plan.label + '</div><div class="premium-cost">' + plan.stars.toLocaleString("ru-RU") + ' ⭐</div></button>').join("");
+      root.innerHTML = premiumPlans.map(plan => '<button class="premium-card" data-plan="' + plan.id + '"><div class="premium-symbol">' + premiumStar(plan.theme) + '</div><div class="premium-months">' + plan.label + '</div><div class="premium-cost">' + plan.priceRub.toLocaleString("ru-RU") + ' ₽</div></button>').join("");
       root.querySelectorAll(".premium-card").forEach(card => card.addEventListener("click", () => {
         const plan = premiumPlans.find(item => item.id === card.dataset.plan);
-        openSelection({ ...plan, type: "premium", title: "Telegram Premium · " + plan.label, stars: plan.stars });
+        openSelection({ ...plan, type: "premium", title: "Telegram Premium · " + plan.label, priceRub: plan.priceRub });
       }));
     }
     function openGift(gift) {
@@ -207,7 +207,7 @@
       document.getElementById("recipientStep").style.display = "block";
       document.getElementById("paymentActions").classList.remove("show");
       document.getElementById("modalName").textContent = item.title;
-      document.getElementById("modalPrice").textContent = Number(item.stars).toLocaleString("ru-RU") + " ⭐";
+      document.getElementById("modalPrice").textContent = item.type === "premium" ? Number(item.priceRub).toLocaleString("ru-RU") + " ₽" : Number(item.stars).toLocaleString("ru-RU") + " ⭐";
       if (item.type === "premium") art.innerHTML = premiumStar(item.theme);
       else { art.innerHTML = artMarkup(item, true); hydrateArt(art); }
       notice.classList.remove("show");
