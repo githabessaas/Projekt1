@@ -4,7 +4,7 @@ const express = require("express");
 const path = require("path");
 const fs = require("fs");
 const crypto = require("crypto");
-const { Bot } = require("grammy");
+const { Bot, InlineKeyboard } = require("grammy");
 
 const PORT = Number(process.env.PORT || 8080);
 const BOT_TOKEN = process.env.BOT_TOKEN;
@@ -52,7 +52,7 @@ let botUsername = null;
 app.get("/health", (_req, res) => res.json({ ok: true, app: "projekt1" }));
 app.post("/api/referral", (req, res) => {
   const user = verifyWebAppInitData(req.body?.initData);
-  if (!user?.id) return res.status(401).json({ error: "Откройте приложение через Telegram." });
+  if (!user?.id) return res.status(401).json({ error: "Сначала отправьте боту команду /start, затем откройте приложение кнопкой APP прямо в чате с ботом." });
   if (!botUsername) return res.status(503).json({ error: "Бот ещё запускается. Попробуйте чуть позже." });
   const userId = String(user.id), count = Number(referralData.counts[userId] || 0);
   res.json({ link: "https://t.me/" + botUsername + "?start=ref_" + userId, count, goal: 50, eligible: count >= 50 });
@@ -149,7 +149,13 @@ if (BOT_TOKEN) {
       }
       saveReferralData();
     }
-    await ctx.reply("Добро пожаловать! Чтобы открыть магазин подарков Telegram, нажмите кнопку «APP» слева от клавиатуры." + referralNotice);
+    const appKeyboard = APP_URL && APP_URL.startsWith("https://")
+      ? new InlineKeyboard().webApp("🎁 Открыть магазин APP", APP_URL)
+      : undefined;
+    await ctx.reply(
+      "Добро пожаловать! Чтобы открыть магазин подарков Telegram, нажмите кнопку ниже." + referralNotice,
+      appKeyboard ? { reply_markup: appKeyboard } : {}
+    );
   });
   bot.catch((err) => console.error("Telegram bot error:", err));
 
