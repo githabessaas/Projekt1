@@ -5,25 +5,20 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="theme-color" content="#f4f6fb">
   <title>Gift Market</title>
+  <script src="https://telegram.org/js/telegram-web-app.js"></script>
   <script>
-    // Telegram WebView must not wait for the SDK network request before parsing the page.
-    window.__projektTelegramReady = function () {
-      try {
-        const telegramApp = window.Telegram && window.Telegram.WebApp;
-        if (!telegramApp) return false;
-        telegramApp.ready();
-        telegramApp.expand();
-        try { telegramApp.setHeaderColor("#f4f6fb"); telegramApp.setBackgroundColor("#f4f6fb"); } catch (_) {}
-        return true;
-      } catch (error) {
-        console.warn("Telegram WebApp initialization:", error);
-        return false;
+    // Initialize Telegram Mini App immediately after the official SDK is available.
+    try {
+      const webApp = window.Telegram && window.Telegram.WebApp;
+      if (webApp) {
+        webApp.ready();
+        webApp.expand();
+        try { webApp.setHeaderColor("#f4f6fb"); webApp.setBackgroundColor("#f4f6fb"); } catch (_) {}
       }
-    };
+    } catch (error) {
+      console.error("Telegram Mini App initialization failed:", error);
+    }
   </script>
-  <script async src="https://telegram.org/js/telegram-web-app.js"
-    onload="window.__projektTelegramReady && window.__projektTelegramReady()"
-    onerror="console.error('Telegram WebApp SDK failed to load')"></script>
   <style>
     :root{color-scheme:light;--bg:#f4f6fb;--card:#fff;--ink:#202431;--muted:#858b9b;--line:#e8ebf2;--blue:#2787f5;--blue2:#1674e8;--shadow:0 8px 26px rgba(34,53,91,.07)}
     *{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif}
