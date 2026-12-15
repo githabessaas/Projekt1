@@ -195,9 +195,6 @@
     </section>
   </div>
   <script>
-    const tg = window.Telegram?.WebApp;
-    if (tg) { tg.ready(); tg.expand(); try { tg.setHeaderColor("#f4f6fb"); tg.setBackgroundColor("#f4f6fb"); } catch (_) {} }
-
     const grid = document.getElementById("giftGrid");
     const overlay = document.getElementById("overlay");
     const art = document.getElementById("selectedArt");
@@ -392,7 +389,8 @@
       renderCart();
       updateAddButtonCounts();
       if (button) button.classList.add("added");
-      if (tg?.HapticFeedback) tg.HapticFeedback.impactOccurred("light");
+      const telegramApp = window.Telegram && window.Telegram.WebApp;
+      if (telegramApp && telegramApp.HapticFeedback) telegramApp.HapticFeedback.impactOccurred("light");
     }
     function updateAddButtonCounts() {
       grid.querySelectorAll("[data-gift-index]").forEach(button => {
@@ -644,7 +642,11 @@
 
     async function loadGifts() {
       try {
-        const response = await fetch("/api/gifts");
+        const controller = new AbortController();
+        const timeout = setTimeout(() => controller.abort(), 12000);
+        let response;
+        try { response = await fetch("/api/gifts", { signal: controller.signal, cache: "no-store" }); }
+        finally { clearTimeout(timeout); }
         if (!response.ok) throw new Error("catalog error");
         const data = await response.json();
         gifts = (data.gifts || []).map(gift => ({
