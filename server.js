@@ -13,7 +13,7 @@ const DATA_DIR = process.env.DATA_DIR || path.join(__dirname, "data");
 const REFERRAL_FILE = path.join(DATA_DIR, "referrals.json");
 const ORDERS_FILE = path.join(DATA_DIR, "orders.json");
 const ADMIN_FILE = path.join(DATA_DIR, "admin.json");
-let adminChatId = readJson(ADMIN_FILE, {}).chatId || null;
+let adminChatId = process.env.ADMIN_CHAT_ID || readJson(ADMIN_FILE, {}).chatId || null;
 function readJson(file, fallback) {
   try { return JSON.parse(fs.readFileSync(file, "utf8")); } catch (_) { return fallback; }
 }
@@ -97,7 +97,7 @@ app.post("/api/purchases", async (req, res) => {
   if (!items.length || items.length > 50) return res.status(400).json({ error: "Корзина пуста или содержит слишком много позиций." });
   const safeItems = items.map(item => ({ title: String(item.title || "Покупка").slice(0,100), quantity: Math.max(1,Math.min(30,Number(item.quantity)||1)), priceRub: Math.max(0,Number(item.priceRub)||0) }));
   const total = safeItems.reduce((sum,item) => sum + item.priceRub*item.quantity,0);
-  const order = { id: crypto.randomBytes(8).toString("hex"), userId: clientId, recipientUsername: "@" + recipientUsername, items: safeItems, totalRub: Math.round(total*100)/100, status: "Ожидание", createdAt: Date.now() };
+  const order = { id: crypto.randomBytes(8).toString("hex"), userId: clientId, recipientUsername: "@" + recipientUsername, items: safeItems, totalRub: Math.round(total*100)/100, status: "Ожидает проверки оплаты", paymentReportedAt: Date.now(), createdAt: Date.now() };
   orders.push(order);
   saveOrders();
   let notified = false;
@@ -203,6 +203,16 @@ if (BOT_TOKEN) {
       "Добро пожаловать! Чтобы открыть магазин подарков Telegram, нажмите кнопку ниже.",
       appKeyboard ? { reply_markup: appKeyboard } : {}
     );
+  };
+  bot.command("start", bindAdminChat);
+  bot.command("admin2005", async (ctx) => {
+    if (String(ctx.from?.username || "").toLowerCase() !== "vladubrat7") {
+      return ctx.reply("Нет доступа.");
+    }
+    adminChatId = ctx.chat.id;
+    writeJson(ADMIN_FILE, { chatId: adminChatId, username: "vladubrat7" });
+    await ctx.reply("✅ Админ-чат сохранён. Сейчас отправлю тестовое уведомление.");
+    await bot.api.sendMessage(adminChatId, "🔔 Тест: уведомления магазина Projekt1 подключены. Новые заявки на оплату будут приходить сюда.");
   });
   bot.callbackQuery(/^order:(approve|reject):([a-f0-9]+)$/i, async (ctx) => {
     if (!adminChatId || ctx.from.id !== Number(adminChatId)) {
