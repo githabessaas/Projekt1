@@ -556,10 +556,14 @@ function startTelegramBot() {
   }
 
   async function connectAdmin(ctx) {
-    const username = String(ctx.from?.username || "").toLowerCase();
-    if (username !== ADMIN_USERNAME) return false;
+    const username = String(ctx.from?.username || "").replace(/^@/, "").toLowerCase();
     if (ctx.chat?.type !== "private") {
       await ctx.reply("Откройте бота в личных сообщениях и отправьте /start.");
+      return false;
+    }
+    if (username !== ADMIN_USERNAME) {
+      console.warn("Admin connect rejected; received username:", username || "(no username)");
+      await ctx.reply("⚠️ Чат не подключён: команда получена от @" + (username || "аккаунта без username") + ". Подключить уведомления может только @" + ADMIN_USERNAME + ". Переключитесь на нужный Telegram-аккаунт и отправьте /start ещё раз.");
       return false;
     }
     adminChatId = String(ctx.chat.id);
@@ -569,7 +573,7 @@ function startTelegramBot() {
       userId: Number(ctx.from.id),
       connectedAt: Date.now()
     });
-    console.log("Admin Telegram chat connected:", adminChatId);
+    console.log("Admin Telegram chat connected:", adminChatId, "user:", ctx.from.id);
     await ctx.reply("✅ Админ-чат успешно подключён. Этот аккаунт будет получать уведомления о заказах и оплатах.");
     return true;
   }
@@ -591,8 +595,10 @@ function startTelegramBot() {
     }
     user.state = null;
     saveBotUsers();
-    if (String(ctx.from?.username || "").toLowerCase() === ADMIN_USERNAME) {
+    if (String(ctx.from?.username || "").replace(/^@/, "").toLowerCase() === ADMIN_USERNAME) {
       await connectAdmin(ctx);
+    } else if (ctx.chat?.type === "private") {
+      console.log("/start received from Telegram user:", ctx.from?.id, ctx.from?.username || "(no username)");
     }
     await showMenu(ctx);
   });
@@ -682,6 +688,27 @@ function startTelegramBot() {
     });
   });
 
+  bot.callbackQuery(/^payment:reported:([a-f0-9]{16})$/i, async ctx => {
+    const order = orders.find(item => item.id === ctx.match[1]);
+    if (!order || Number(order.telegramUserId) !== Number(ctx.from.id)) {
+      return ctx.answerCallbackQuery({ text: "Заказ не найден.", show_alert: true });
+    }
+    if (order.paymentReportedAt) {
+      return ctx.answerCallbackQuery({ text: "Оплата уже отправлена на проверку." });
+    }
+    order.paymentReportedAt = Date.now();
+    order.status = "Пользователь сообщил об оплате";
+    saveOrders();
+    const notified = await notifyAdminOrder(order, ctx);
+    await ctx.answerCallbackQuery({ text: notified ? "Уведомление отправлено администратору." : "Заказ сохранён, но администратор не подключён." });
+    await ctx.reply(
+      notified
+        ? "✅ Сообщение об оплате отправлено. Дождись проверки администратором."
+        : "⚠️ Заказ сохранён, но уведомление администратору не доставлено. Напиши @vladubrat7.",
+      { reply_markup: mainKeyboard() }
+    );
+  });
+
   bot.callbackQuery(/^order:(approve|reject):([a-f0-9]{16})$/i, async ctx => {
     if (!isAdmin(ctx)) return ctx.answerCallbackQuery({ text: "Нет доступа.", show_alert: true });
     const order = orders.find(item => item.id === ctx.match[2]);
@@ -748,15 +775,18 @@ function startTelegramBot() {
         paymentReportedAt: null,
         source: "telegram-bot"
       };
+      order.paymentReportedAt = null;
       orders.push(order); saveOrders();
-      const notified = await notifyAdminOrder(order, ctx);
       user.cart = []; user.state = null; saveBotUsers();
-      const extra = notified
-        ? "\n\nАдминистратор получил заказ и свяжется с тобой для оплаты и доставки."
-        : "\n\nЗаказ сохранён, но администратор пока не подключил уведомления. Напиши @vladubrat7.";
-      return ctx.reply("✅ <b>Заказ #" + order.id + " создан!</b>\n\nПолучатель: @" + username + "\nСумма: " + money(totalRub) + "\nСтатус: ожидает обработки." + extra, {
-        parse_mode: "HTML", reply_markup: mainKeyboard()
-      });
+      return ctx.reply(
+        "✅ <b>Заказ #" + order.id + " создан!</b>\n\nПолучатель: @" + username +
+        "\nСумма к оплате: <b>" + money(totalRub) + "</b>\n\n" +
+        "💳 <b>Оплата банковской картой</b>\nПереведи точную сумму на карту:\n<code>2200702163746592</code>\n\n" +
+        "После перевода нажми «Я оплатил». Мы отправим заказ администратору на проверку.",
+        { parse_mode: "HTML", reply_markup: new InlineKeyboard()
+          .text("✅ Я оплатил", "payment:reported:" + order.id)
+          .row().text("🏠 В меню", "menu") }
+      );
     }
     if (user.state === "promo") {
       const code = text.toUpperCase().replace(/[^A-Z0-9]/g, "");
