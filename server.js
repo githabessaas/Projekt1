@@ -74,7 +74,7 @@ app.post("/api/support",async(req,res)=>{
  if(!bot)return res.status(503).json({error:"Бот поддержки сейчас запускается. Попробуй ещё раз через минуту."});\n if(!adminChatId)return res.status(503).json({error:"Администратор ещё не подключил чат. Аккаунту @vladubrat7 нужно открыть бота и отправить /start."});
  const e={id:crypto.randomBytes(8).toString("hex"),userId:Number(u.id),username:u.username||"",firstName:u.first_name||"Пользователь",from:"user",text:message,createdAt:Date.now()};
  supportMessages.push(e);writeJson(SUPPORT_FILE,supportMessages);
- try{await bot.api.sendMessage(adminChatId,"💬 НОВОЕ СООБЩЕНИЕ В ПОДДЕРЖКУ\nПользователь: "+(e.username?"@"+e.username:e.firstName)+"\nTelegram ID: "+e.userId+"\n\n"+message,{reply_markup:new InlineKeyboard().text("↩️ Ответить","support:reply:"+e.userId)});res.json({ok:true});}
+ try{await bot.api.sendMessage(adminChatId,"💬 НОВОЕ СООБЩЕНИЕ В ПОДДЕРЖКУ\nПользователь: "+(e.username?"@"+e.username:e.firstName)+"\nTelegram ID: "+e.userId+"\n\n"+message,{reply_markup:new InlineKeyboard().text("↩️ Ответить","support:reply:"+e.userId)});supportMessages.push(e);writeJson(SUPPORT_FILE,supportMessages);res.json({ok:true});}
  catch(err){console.error("Support admin delivery failed:",err);res.status(502).json({error:"Не удалось доставить сообщение поддержке."});}
 });
 app.get("/api/support/avatar/:userId",async(req,res)=>{
