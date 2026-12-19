@@ -697,7 +697,7 @@ function startTelegramBot() {
       return ctx.answerCallbackQuery({ text: "Оплата уже отправлена на проверку." });
     }
     order.paymentReportedAt = Date.now();
-    order.status = "Пользователь сообщил об оплате";
+    order.status = "Ожидает проверки оплаты";
     saveOrders();
     const notified = await notifyAdminOrder(order, ctx);
     await ctx.answerCallbackQuery({ text: notified ? "Уведомление отправлено администратору." : "Заказ сохранён, но администратор не подключён." });
