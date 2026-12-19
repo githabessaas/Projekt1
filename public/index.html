@@ -318,11 +318,114 @@
       if (activeFilter === "premium") return gifts.filter(g => Number(g.stars) >= 50);
       return gifts;
     }
-    function artMarkup(gift) {
-      return '<span class="emoji">' + escapeHtml(gift.emoji || "🎁") + '</span>';
+    function artMarkup(gift, large = false) {
+      const fallback = '<span class="emoji">' + escapeHtml(gift.emoji || "🎁") + '</span>';
+      if (!gift.stickerFileId) return fallback;
+      return '<span class="lottie" data-sticker="' + escapeHtml(gift.stickerFileId) + '">' + fallback + '</span>';
     }
-    // Gift animation pipeline is intentionally removed: the catalog uses lightweight static emoji only.
-    function hydrateArt() { /* No Telegram TGS/WebM/Lottie assets are loaded or decoded. */ }
+    const externalLibraryPromises = {};
+    function ensureExternalLibrary(name, urls) {
+      if (window[name]) return Promise.resolve(window[name]);
+      if (externalLibraryPromises[name]) return externalLibraryPromises[name];
+      externalLibraryPromises[name] = (async () => {
+        for (const url of urls) {
+          try {
+            await new Promise((resolve, reject) => {
+              const script = document.createElement("script");
+              script.src = url; script.async = true; script.onload = resolve; script.onerror = reject;
+              document.head.appendChild(script);
+            });
+            if (window[name]) return window[name];
+          } catch (_) {}
+        }
+        throw new Error(name + " library unavailable");
+      })();
+      return externalLibraryPromises[name];
+    }
+    const stickerAssetCache = new Map();
+    async function getStickerAsset(fileId) {
+      if (stickerAssetCache.has(fileId)) return stickerAssetCache.get(fileId);
+      const task = (async () => {
+        const response = await fetch("/api/sticker/" + encodeURIComponent(fileId));
+        if (!response.ok) throw new Error("sticker unavailable");
+        const bytes = new Uint8Array(await response.arrayBuffer());
+        const type = (response.headers.get("content-type") || "").toLowerCase();
+        if (type.includes("video/") || type.includes("webm")) {
+          return { kind:"video", url:URL.createObjectURL(new Blob([bytes], {type:"video/webm"})) };
+        }
+        if (type.includes("image/") || type.includes("webp") || type.includes("png")) {
+          return { kind:"image", url:URL.createObjectURL(new Blob([bytes], {type:type || "image/webp"})) };
+        }
+        let jsonText = "";
+        if (typeof DecompressionStream !== "undefined") {
+          try {
+            const stream = new Blob([bytes]).stream().pipeThrough(new DecompressionStream("gzip"));
+            jsonText = await new Response(stream).text();
+          } catch (_) {
+            const decoder = await ensureExternalLibrary("pako", ["https://cdnjs.cloudflare.com/ajax/libs/pako/2.1.0/pako.min.js", "https://cdn.jsdelivr.net/npm/pako@2.1.0/dist/pako.min.js"]);
+            jsonText = new TextDecoder().decode(decoder.ungzip(bytes));
+          }
+        } else {
+          const decoder = await ensureExternalLibrary("pako", ["https://cdnjs.cloudflare.com/ajax/libs/pako/2.1.0/pako.min.js", "https://cdn.jsdelivr.net/npm/pako@2.1.0/dist/pako.min.js"]);
+          jsonText = new TextDecoder().decode(decoder.ungzip(bytes));
+        }
+        return { kind:"tgs", data:JSON.parse(jsonText) };
+      })();
+      stickerAssetCache.set(fileId, task);
+      try { return await task; }
+      catch (error) { stickerAssetCache.delete(fileId); throw error; }
+    }
+    async function animateSticker(container, fileId) {
+      try {
+        const asset = await getStickerAsset(fileId);
+        if (!container.isConnected) return;
+        container.innerHTML = "";
+        if (asset.kind === "video") {
+          const video = document.createElement("video");
+          video.src = asset.url;
+          video.autoplay = true; video.loop = true; video.muted = true; video.playsInline = true;
+          video.setAttribute("playsinline", "");
+          video.style.cssText = "display:block;width:100%;height:100%;object-fit:contain";
+          container.appendChild(video);
+          const play = video.play();
+          if (play && typeof play.catch === "function") play.catch(() => {});
+          return;
+        }
+        if (asset.kind === "image") {
+          const img = document.createElement("img");
+          img.src = asset.url;
+          img.alt = "Анимированный подарок Telegram";
+          img.style.cssText = "display:block;width:100%;height:100%;object-fit:contain";
+          container.appendChild(img);
+          return;
+        }
+        const player = await ensureExternalLibrary("lottie", ["https://cdnjs.cloudflare.com/ajax/libs/lottie-web/5.12.2/lottie.min.js", "https://cdn.jsdelivr.net/npm/lottie-web@5.12.2/build/player/lottie.min.js"]);
+        const animation = player.loadAnimation({
+          container, renderer:"svg", loop:true, autoplay:true, animationData:asset.data,
+          rendererSettings:{ preserveAspectRatio:"xMidYMid meet", progressiveLoad:true, hideOnTransparent:true }
+        });
+        animation.setSubframe(true);
+      } catch (error) {
+        console.warn("Telegram gift animation unavailable:", fileId, error);
+        if (container.isConnected) container.innerHTML = '<span class="emoji">🎁</span>';
+      }
+    }
+    const stickerObserver = ("IntersectionObserver" in window)
+      ? new IntersectionObserver(entries => {
+          entries.forEach(entry => {
+            if (!entry.isIntersecting) return;
+            const node = entry.target;
+            stickerObserver.unobserve(node);
+            animateSticker(node, node.dataset.sticker);
+          });
+        }, { rootMargin:"180px 0px" })
+      : null;
+    function hydrateArt(root) {
+      root.querySelectorAll("[data-sticker]").forEach(node => {
+        if (stickerObserver) stickerObserver.observe(node);
+        else animateSticker(node, node.dataset.sticker);
+      });
+    }
     function giftQuantity(gift) {
       const key = "gift:" + (gift.id ?? gift.title ?? gift.name);
       return cart.find(row => row.key === key)?.quantity || 0;
@@ -662,7 +765,7 @@
         render();
         if (!data.live) {
           const foot = document.querySelector(".foot");
-          foot.textContent = "Демонстрационный список. Добавьте BOT_TOKEN, чтобы загружать актуальный каталог подарков.";
+          foot.textContent = "Демонстрационный список. Добавьте BOT_TOKEN, чтобы загружать актуальные подарки и официальную анимацию Telegram.";
         }
       } catch (error) {
         grid.innerHTML = '<div class="state" style="grid-column:1/-1">Не удалось загрузить каталог. Обновите страницу чуть позже.</div>';
