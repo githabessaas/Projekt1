@@ -123,7 +123,7 @@
     .payment-expired{background:#3b2029;color:#ffabb2}
     .cart-count{background:#3989f5}
     .snow-layer{position:fixed;inset:0;z-index:5;pointer-events:none;overflow:hidden;contain:strict}
-    .snowflake{position:absolute;top:-12vh;left:var(--left);width:var(--size);height:var(--size);border-radius:50%;background:rgba(225,240,255,var(--opacity));filter:blur(var(--blur));box-shadow:0 0 8px rgba(205,229,255,.22);animation:snowfall var(--duration) linear var(--delay) infinite;will-change:transform}
+    .snowflake{position:absolute;top:-12vh;left:var(--left);width:var(--size);height:var(--size);border-radius:50%;background:rgba(225,240,255,var(--opacity));filter:blur(var(--blur));box-shadow:0 0 8px rgba(205,229,255,.22);animation:snowfall var(--duration) linear var(--delay) 1 forwards;will-change:transform}
     @keyframes snowfall{0%{transform:translate3d(0,-8vh,0) rotate(0)}100%{transform:translate3d(var(--drift),115vh,0) rotate(420deg)}}
     @media(prefers-reduced-motion:reduce){.snowflake{animation:none;display:none}.gift-art .emoji,.selected-art .emoji,.premium-symbol svg{animation:none}}
 
@@ -718,24 +718,29 @@
         document.getElementById("catalogCount").textContent = "Ошибка";
       }
     }
+    function makeSnowflake(layer) {
+      const flake = document.createElement("i");
+      flake.className = "snowflake";
+      const size = 1.5 + Math.random() * 4.5;
+      flake.style.setProperty("--left", (Math.random() * 100).toFixed(2) + "%");
+      flake.style.setProperty("--size", size.toFixed(1) + "px");
+      flake.style.setProperty("--opacity", (0.22 + Math.random() * 0.62).toFixed(2));
+      flake.style.setProperty("--blur", (Math.random() * 1.1).toFixed(1) + "px");
+      flake.style.setProperty("--duration", (10 + Math.random() * 16).toFixed(2) + "s");
+      flake.style.setProperty("--delay", (Math.random() * 3.5).toFixed(2) + "s");
+      flake.style.setProperty("--drift", ((Math.random() - .5) * 190).toFixed(1) + "px");
+      flake.addEventListener("animationend", () => {
+        flake.remove();
+        if (layer.isConnected) layer.appendChild(makeSnowflake(layer));
+      }, {once:true});
+      return flake;
+    }
     function createSnowfall() {
       const layer = document.getElementById("snowLayer");
       if (!layer || window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
       const count = Math.min(64, Math.max(34, Math.round(window.innerWidth / 6)));
       const fragment = document.createDocumentFragment();
-      for (let i = 0; i < count; i++) {
-        const flake = document.createElement("i");
-        flake.className = "snowflake";
-        const size = 1.5 + Math.random() * 4.5;
-        flake.style.setProperty("--left", (Math.random() * 100).toFixed(2) + "%");
-        flake.style.setProperty("--size", size.toFixed(1) + "px");
-        flake.style.setProperty("--opacity", (0.22 + Math.random() * 0.62).toFixed(2));
-        flake.style.setProperty("--blur", (Math.random() * 1.1).toFixed(1) + "px");
-        flake.style.setProperty("--duration", (9 + Math.random() * 17).toFixed(2) + "s");
-        flake.style.setProperty("--delay", (-Math.random() * 24).toFixed(2) + "s");
-        flake.style.setProperty("--drift", ((Math.random() - .5) * 190).toFixed(1) + "px");
-        fragment.appendChild(flake);
-      }
+      for (let i = 0; i < count; i++) fragment.appendChild(makeSnowflake(layer));
       layer.appendChild(fragment);
     }
     createSnowfall();
