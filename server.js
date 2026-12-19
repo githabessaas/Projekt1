@@ -402,124 +402,404 @@ function isAdmin(ctx) {
   );
 }
 
+const BOT_USERS_FILE = path.join(DATA_DIR, "bot-users.json");
+let botUsers = readJson(BOT_USERS_FILE, {});
+function saveBotUsers() { writeJson(BOT_USERS_FILE, botUsers); }
+function getBotUser(id) {
+  const key = String(id);
+  if (!botUsers[key]) botUsers[key] = { cart: [], state: null, referrals: [], referredBy: null, createdAt: Date.now() };
+  if (!Array.isArray(botUsers[key].cart)) botUsers[key].cart = [];
+  if (!Array.isArray(botUsers[key].referrals)) botUsers[key].referrals = [];
+  return botUsers[key];
+}
+function money(value) {
+  return Number(value || 0).toLocaleString("ru-RU", { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + " ₽";
+}
+function botGiftPrice(gift) {
+  return Math.round((Number(gift.stars) * 48 / 15) * 100) / 100;
+}
+function botItemPrice(item) {
+  return item.type === "premium" ? Number(item.priceRub) : botGiftPrice(item);
+}
+function botCartTotal(cart) {
+  return cart.reduce((sum, item) => sum + botItemPrice(item) * Number(item.quantity || 1), 0);
+}
+function botCartCount(cart) {
+  return cart.reduce((sum, item) => sum + Number(item.quantity || 1), 0);
+}
+function mainKeyboard() {
+  return {
+    keyboard: [
+      [{ text: "🎁 Каталог подарков" }, { text: "⭐ Telegram Premium" }],
+      [{ text: "🛒 Корзина" }, { text: "🎉 Бонусы" }],
+      [{ text: "📦 Мои покупки" }, { text: "💬 Поддержка" }]
+    ],
+    resize_keyboard: true,
+    is_persistent: true
+  };
+}
+function backKeyboard() {
+  return { keyboard: [[{ text: "⬅️ В меню" }]], resize_keyboard: true, is_persistent: true };
+}
+function botMenuText() {
+  return "🎁 <b>Добро пожаловать в Zлой Реж — магазин подарков Telegram!</b>\n\nВыбирай раздел в меню ниже. Все действия выполняются прямо здесь, без открытия приложения.";
+}
+function catalogKeyboard(page, filter) {
+  const perPage = 6;
+  const list = giftCatalog.filter(g => filter === "all" || (filter === "cheap" ? Number(g.stars) < 50 : Number(g.stars) >= 50));
+  const pages = Math.max(1, Math.ceil(list.length / perPage));
+  const p = Math.min(Math.max(0, page), pages - 1);
+  const kb = new InlineKeyboard();
+  for (const gift of list.slice(p * perPage, (p + 1) * perPage)) {
+    kb.text((gift.emoji || "🎁") + " " + (gift.title || gift.name) + " · " + gift.stars + " ⭐", "cart:add:" + gift.id).row();
+  }
+  kb.text("Все", "catalog:0:all").text("До 49 ⭐", "catalog:0:cheap").text("От 50 ⭐", "catalog:0:premium").row();
+  if (pages > 1) {
+    if (p > 0) kb.text("◀️", "catalog:" + (p - 1) + ":" + filter);
+    kb.text((p + 1) + "/" + pages, "noop");
+    if (p < pages - 1) kb.text("▶️", "catalog:" + (p + 1) + ":" + filter);
+    kb.row();
+  }
+  kb.text("🛒 Корзина", "cart:show").text("🏠 Меню", "menu");
+  return { keyboard: kb, page: p, pages, total: list.length };
+}
+function cartKeyboard(cart) {
+  const kb = new InlineKeyboard();
+  cart.forEach((item, index) => {
+    kb.text("−", "cart:minus:" + index)
+      .text(String(item.quantity), "noop")
+      .text("+", "cart:plus:" + index)
+      .text("✖", "cart:remove:" + index).row();
+  });
+  if (cart.length) kb.text("✅ Оформить заказ", "checkout:start").row();
+  kb.text("🎁 Каталог", "catalog:0:all").text("🏠 Меню", "menu");
+  return kb;
+}
+function cartText(cart) {
+  if (!cart.length) return "🛒 <b>Корзина пуста</b>\n\nОткрой каталог и добавь понравившиеся подарки или Telegram Premium.";
+  const lines = cart.map((item, i) => {
+    const title = item.title || item.name || "Подарок";
+    const unit = botItemPrice(item);
+    const price = item.type === "gift" ? (Number(item.stars) + " ⭐ · " + money(unit)) : money(unit);
+    return (i + 1) + ". " + (item.emoji || (item.type === "premium" ? "⭐" : "🎁")) + " <b>" + title + "</b>\n   " + item.quantity + " × " + price;
+  });
+  return "🛒 <b>Твоя корзина</b>\n\n" + lines.join("\n\n") + "\n\n<b>Итого: " + money(botCartTotal(cart)) + "</b>";
+}
+function premiumKeyboard() {
+  const kb = new InlineKeyboard();
+  Object.entries(PREMIUM_PLANS).forEach(([id, plan]) => {
+    kb.text("⭐ " + plan.months + " месяцев · " + money(plan.priceRub), "premium:add:" + id).row();
+  });
+  kb.text("🛒 Корзина", "cart:show").text("🏠 Меню", "menu");
+  return kb;
+}
+async function sendCatalog(ctx, page = 0, filter = "all", edit = false) {
+  if (bot && giftCatalog.length === 0) giftCatalog = FALLBACK_GIFTS.slice();
+  const data = catalogKeyboard(page, filter);
+  const title = "🎁 <b>Каталог подарков</b>\nВыбери подарок — он сразу добавится в корзину.\n\nПоказано: " + data.total + " · Страница " + (data.page + 1) + " из " + data.pages;
+  if (edit && ctx.callbackQuery?.message) {
+    return ctx.editMessageText(title, { parse_mode: "HTML", reply_markup: data.keyboard });
+  }
+  return ctx.reply(title, { parse_mode: "HTML", reply_markup: data.keyboard });
+}
+function isAdmin(ctx) {
+  return Boolean(adminChatId && Number(ctx.chat?.id) === Number(adminChatId) &&
+    String(ctx.from?.username || "").toLowerCase() === ADMIN_USERNAME);
+}
+async function notifyAdminOrder(order, ctx) {
+  if (!bot || !adminChatId) return false;
+  const buyer = ctx.from?.username ? "@" + ctx.from.username : (ctx.from?.first_name || "Пользователь");
+  const message = [
+    "🛍 <b>НОВЫЙ ЗАКАЗ #" + order.id + "</b>",
+    "Покупатель: " + buyer + " (ID: " + ctx.from.id + ")",
+    "Получатель: " + order.recipientUsername,
+    ...order.items.map(item => "• " + item.title + (item.quantity > 1 ? " × " + item.quantity : "") + " — " + money(item.priceRub * item.quantity)),
+    "<b>Сумма: " + money(order.totalRub) + "</b>",
+    "",
+    "Статус: ожидает проверки оплаты/обработки."
+  ].join("\n");
+  try {
+    await bot.api.sendMessage(adminChatId, message, {
+      parse_mode: "HTML",
+      reply_markup: new InlineKeyboard().text("✅ Подтвердить", "order:approve:" + order.id)
+        .text("❌ Отклонить", "order:reject:" + order.id)
+    });
+    return true;
+  } catch (error) {
+    console.error("Bot order notification failed:", error.message);
+    return false;
+  }
+}
 function startTelegramBot() {
   if (!BOT_TOKEN) {
-    console.warn("BOT_TOKEN is not set. The storefront will use the fallback gift catalogue.");
+    console.warn("BOT_TOKEN is not set. Bot storefront is disabled.");
     return;
   }
-
   bot = new Bot(BOT_TOKEN);
 
+  async function showMenu(ctx, edit = false) {
+    const text = botMenuText();
+    if (edit && ctx.callbackQuery?.message) {
+      await ctx.editMessageText(text, { parse_mode: "HTML", reply_markup: new InlineKeyboard().text("🎁 Каталог", "catalog:0:all").text("⭐ Premium", "premium:show").row().text("🛒 Корзина", "cart:show") });
+      await ctx.reply("Выбери нужный раздел:", { reply_markup: mainKeyboard() });
+    } else {
+      await ctx.reply(text, { parse_mode: "HTML", reply_markup: mainKeyboard() });
+    }
+  }
+
   bot.command("start", async (ctx) => {
+    const user = getBotUser(ctx.from.id);
+    const payload = String(ctx.match || "").trim();
+    if (payload.startsWith("ref_")) {
+      const inviterId = payload.slice(4);
+      if (/^\d+$/.test(inviterId) && inviterId !== String(ctx.from.id) && !user.referredBy) {
+        const inviter = getBotUser(inviterId);
+        if (!inviter.referrals.includes(String(ctx.from.id))) {
+          inviter.referrals.push(String(ctx.from.id));
+          user.referredBy = inviterId;
+          saveBotUsers();
+          try { await bot.api.sendMessage(Number(inviterId), "🎉 По твоей ссылке пришёл новый пользователь! Приглашено: " + inviter.referrals.length + "/50."); } catch (_) {}
+        }
+      }
+    }
+    user.state = null;
+    saveBotUsers();
     if (String(ctx.from?.username || "").toLowerCase() === ADMIN_USERNAME) {
       adminChatId = ctx.chat.id;
       writeJson(ADMIN_FILE, { chatId: adminChatId, username: ADMIN_USERNAME, userId: ctx.from.id });
-      await ctx.reply("✅ Админ-чат сохранён. Уведомления о заказах и поддержке включены.");
+      await ctx.reply("✅ Админ-чат подключён. Уведомления о заказах и поддержке будут приходить сюда.");
     }
-
-    const keyboard = /^https:\/\/.+/i.test(APP_URL)
-      ? new InlineKeyboard().webApp("🎁 Открыть магазин APP", APP_URL)
-      : null;
-    await ctx.reply(
-      "Добро пожаловать! Нажмите кнопку ниже, чтобы открыть магазин подарков Telegram.",
-      keyboard ? { reply_markup: keyboard } : {}
-    );
+    await showMenu(ctx);
   });
 
   bot.command("admin2005", async (ctx) => {
-    if (String(ctx.from?.username || "").toLowerCase() !== ADMIN_USERNAME) {
-      return ctx.reply("Нет доступа.");
-    }
+    if (String(ctx.from?.username || "").toLowerCase() !== ADMIN_USERNAME) return ctx.reply("Нет доступа.");
     adminChatId = ctx.chat.id;
     writeJson(ADMIN_FILE, { chatId: adminChatId, username: ADMIN_USERNAME, userId: ctx.from.id });
-    await ctx.reply("✅ Админ-чат сохранён. Сейчас отправлю тестовое уведомление.");
-    await bot.api.sendMessage(adminChatId, "🔔 Тест: уведомления магазина и техподдержки подключены.");
+    await ctx.reply("✅ Админ-чат сохранён. Уведомления магазина подключены.", { reply_markup: mainKeyboard() });
   });
 
-  bot.callbackQuery(/^support:reply:(\d+)$/, async (ctx) => {
+  bot.callbackQuery("noop", async ctx => ctx.answerCallbackQuery());
+  bot.callbackQuery("menu", async ctx => { await ctx.answerCallbackQuery(); await showMenu(ctx, true); });
+  bot.callbackQuery(/^catalog:(\d+):(all|cheap|premium)$/, async ctx => {
+    await ctx.answerCallbackQuery();
+    await sendCatalog(ctx, Number(ctx.match[1]), ctx.match[2], true);
+  });
+  bot.callbackQuery("premium:show", async ctx => {
+    await ctx.answerCallbackQuery();
+    await ctx.editMessageText("⭐ <b>Telegram Premium</b>\n\nВыбери срок подписки. Тариф добавится в корзину.", {
+      parse_mode: "HTML", reply_markup: premiumKeyboard()
+    });
+  });
+  bot.callbackQuery(/^cart:add:(.+)$/, async ctx => {
+    const user = getBotUser(ctx.from.id);
+    const gift = giftCatalog.find(item => String(item.id) === String(ctx.match[1]));
+    if (!gift) { await ctx.answerCallbackQuery({ text: "Подарок не найден. Обнови каталог.", show_alert: true }); return; }
+    const key = "gift:" + gift.id;
+    const existing = user.cart.find(item => item.key === key);
+    if (existing) {
+      if (existing.quantity >= 30) return ctx.answerCallbackQuery({ text: "Максимум 30 штук одного вида.", show_alert: true });
+      existing.quantity++;
+    } else user.cart.push({ key, type: "gift", id: String(gift.id), title: gift.title || gift.name, emoji: gift.emoji || "🎁", stars: Number(gift.stars), quantity: 1 });
+    saveBotUsers();
+    await ctx.answerCallbackQuery({ text: "Добавлено в корзину!" });
+    await ctx.reply("✅ Добавлено: " + (gift.emoji || "🎁") + " " + (gift.title || gift.name) + "\nВ корзине: " + botCartCount(user.cart) + " шт.", {
+      reply_markup: new InlineKeyboard().text("🛒 Открыть корзину", "cart:show").text("➕ Продолжить выбор", "catalog:0:all")
+    });
+  });
+  bot.callbackQuery(/^premium:add:(premium-(3|6|12))$/, async ctx => {
+    const user = getBotUser(ctx.from.id);
+    const plan = PREMIUM_PLANS[ctx.match[1]];
+    if (!plan) return ctx.answerCallbackQuery({ text: "Тариф не найден.", show_alert: true });
+    const key = "premium:" + ctx.match[1];
+    const existing = user.cart.find(item => item.key === key);
+    if (existing) existing.quantity++;
+    else user.cart.push({ key, type: "premium", id: ctx.match[1], title: plan.title, quantity: 1, priceRub: plan.priceRub });
+    saveBotUsers();
+    await ctx.answerCallbackQuery({ text: "Premium добавлен!" });
+    await ctx.reply("✅ " + plan.title + " добавлен в корзину.", {
+      reply_markup: new InlineKeyboard().text("🛒 Корзина", "cart:show").text("⭐ Другие тарифы", "premium:show")
+    });
+  });
+  bot.callbackQuery("cart:show", async ctx => {
+    const user = getBotUser(ctx.from.id);
+    await ctx.answerCallbackQuery();
+    await ctx.reply(cartText(user.cart), { parse_mode: "HTML", reply_markup: cartKeyboard(user.cart) });
+  });
+  bot.callbackQuery(/^cart:(plus|minus|remove):(\d+)$/, async ctx => {
+    const user = getBotUser(ctx.from.id);
+    const index = Number(ctx.match[2]);
+    const item = user.cart[index];
+    if (!item) return ctx.answerCallbackQuery({ text: "Позиция уже удалена." });
+    if (ctx.match[1] === "plus") {
+      if (item.quantity >= 30) return ctx.answerCallbackQuery({ text: "Лимит — 30 шт." });
+      item.quantity++;
+    } else if (ctx.match[1] === "minus") {
+      item.quantity--;
+      if (item.quantity <= 0) user.cart.splice(index, 1);
+    } else user.cart.splice(index, 1);
+    saveBotUsers();
+    await ctx.answerCallbackQuery({ text: "Корзина обновлена." });
+    try { await ctx.editMessageText(cartText(user.cart), { parse_mode: "HTML", reply_markup: cartKeyboard(user.cart) }); }
+    catch (_) { await ctx.reply(cartText(user.cart), { parse_mode: "HTML", reply_markup: cartKeyboard(user.cart) }); }
+  });
+  bot.callbackQuery("checkout:start", async ctx => {
+    const user = getBotUser(ctx.from.id);
+    if (!user.cart.length) return ctx.answerCallbackQuery({ text: "Корзина пуста." });
+    const total = botCartTotal(user.cart);
+    if (total < 200) return ctx.answerCallbackQuery({ text: "Минимальная сумма заказа — 200 ₽.", show_alert: true });
+    user.state = "recipient";
+    saveBotUsers();
+    await ctx.answerCallbackQuery();
+    await ctx.reply("👤 <b>Кому отправить заказ?</b>\n\nОтправь Telegram username получателя (например, @username).", {
+      parse_mode: "HTML", reply_markup: backKeyboard()
+    });
+  });
+
+  bot.callbackQuery(/^order:(approve|reject):([a-f0-9]{16})$/i, async ctx => {
+    if (!isAdmin(ctx)) return ctx.answerCallbackQuery({ text: "Нет доступа.", show_alert: true });
+    const order = orders.find(item => item.id === ctx.match[2]);
+    if (!order) return ctx.answerCallbackQuery({ text: "Заказ не найден." });
+    if (order.status !== "Ожидает проверки оплаты") return ctx.answerCallbackQuery({ text: "Заказ уже обработан." });
+    const approved = ctx.match[1] === "approve";
+    order.status = approved ? "Подтверждено" : "Отклонено";
+    order.reviewedAt = Date.now();
+    order.reviewedBy = Number(ctx.from.id);
+    saveOrders();
+    if (order.telegramUserId) {
+      try { await bot.api.sendMessage(order.telegramUserId, approved
+        ? "✅ Заказ подтверждён администратором. С вами свяжутся по доставке."
+        : "❌ Заказ отклонён. Если нужна помощь, напишите в поддержку."); } catch (_) {}
+    }
+    try { await ctx.editMessageText((ctx.callbackQuery.message?.text || "Заказ") + "\n\n" + (approved ? "✅ Подтверждено" : "❌ Отклонено"), { reply_markup: { inline_keyboard: [] } }); } catch (_) {}
+    await ctx.answerCallbackQuery({ text: approved ? "Заказ подтверждён." : "Заказ отклонён." });
+  });
+
+  bot.callbackQuery(/^support:reply:(\d+)$/, async ctx => {
     if (!isAdmin(ctx)) return ctx.answerCallbackQuery({ text: "Нет доступа.", show_alert: true });
     adminReplyTargets.set(ctx.from.id, Number(ctx.match[1]));
-    await ctx.answerCallbackQuery({ text: "Можно отвечать" });
+    await ctx.answerCallbackQuery({ text: "Жду текст ответа." });
     await ctx.reply("✍️ Напишите следующим сообщением ответ пользователю " + ctx.match[1] + ".");
   });
 
   bot.on("message:text", async (ctx, next) => {
     const target = adminReplyTargets.get(ctx.from.id);
-    if (!target || !isAdmin(ctx)) return next();
-    adminReplyTargets.delete(ctx.from.id);
-    const reply = String(ctx.message.text || "").trim().slice(0, 2000);
-    if (!reply || reply.startsWith("/")) return ctx.reply("Нажмите «Ответить» под сообщением и напишите текст.");
-    try {
-      supportMessages.push({
-        id: crypto.randomBytes(8).toString("hex"),
-        userId: target,
-        from: "support",
-        text: reply,
-        createdAt: Date.now()
-      });
-      saveSupportMessages();
-      await bot.api.sendMessage(target, "🤖 Техподдержка 24/7 ответила вам. Откройте магазин и перейдите в чат поддержки.");
-      await ctx.reply("✅ Ответ сохранён и отправлен пользователю.");
-    } catch (error) {
-      console.error("Support reply failed:", error.message);
-      await ctx.reply("❌ Не удалось отправить уведомление. Пользователь должен хотя бы раз запустить бота через /start.");
-    }
-  });
-
-  bot.callbackQuery(/^order:(approve|reject):([a-f0-9]{16})$/i, async (ctx) => {
-    if (!isAdmin(ctx)) return ctx.answerCallbackQuery({ text: "Нет доступа.", show_alert: true });
-    const action = ctx.match[1];
-    const order = orders.find((entry) => entry.id === ctx.match[2]);
-    if (!order) return ctx.answerCallbackQuery({ text: "Заказ не найден." });
-    if (order.status !== "Ожидает проверки оплаты") {
-      return ctx.answerCallbackQuery({ text: "Заказ уже обработан." });
-    }
-
-    order.status = action === "approve" ? "Подтверждено" : "Отклонено";
-    order.reviewedAt = Date.now();
-    order.reviewedBy = Number(ctx.from.id);
-    saveOrders();
-
-    const resultText = action === "approve"
-      ? "✅ Оплата подтверждена. Ваш заказ принят в обработку."
-      : "❌ Заказ отклонён. Если вы уже перевели деньги, свяжитесь с поддержкой.";
-    if (order.telegramUserId) {
+    if (target && isAdmin(ctx)) {
+      adminReplyTargets.delete(ctx.from.id);
+      const reply = String(ctx.message.text || "").trim().slice(0, 2000);
+      if (!reply || reply.startsWith("/")) return ctx.reply("Нажмите «Ответить» под сообщением и напишите текст.");
       try {
-        await bot.api.sendMessage(order.telegramUserId, resultText);
-      } catch (error) {
-        console.error("Could not notify buyer:", error.message);
-      }
+        supportMessages.push({ id: crypto.randomBytes(8).toString("hex"), userId: target, from: "support", text: reply, createdAt: Date.now() });
+        saveSupportMessages();
+        await bot.api.sendMessage(target, "💬 Ответ поддержки:\n\n" + reply);
+        return ctx.reply("✅ Ответ отправлен.");
+      } catch (error) { return ctx.reply("❌ Не удалось отправить ответ: " + error.message); }
     }
 
-    try {
-      await ctx.editMessageText((ctx.callbackQuery.message?.text || "Заказ") + "\n\n" + resultText, {
-        reply_markup: { inline_keyboard: [] }
-      });
-    } catch (error) {
-      console.error("Could not update admin order message:", error.message);
+    const text = String(ctx.message.text || "").trim();
+    const user = getBotUser(ctx.from.id);
+    if (text.startsWith("/")) return next();
+    if (text === "⬅️ В меню" || text === "Отмена") {
+      user.state = null; saveBotUsers();
+      return showMenu(ctx);
     }
-    await ctx.answerCallbackQuery({ text: "Статус заказа: " + order.status });
+    if (user.state === "recipient") {
+      const username = safeUsername(text);
+      if (!username) return ctx.reply("❗ Неверный username. Отправь @username (5–32 символа).", { reply_markup: backKeyboard() });
+      const items = getOrderItems(user.cart);
+      const totalRub = Math.round(items.reduce((sum, item) => sum + item.priceRub * item.quantity, 0) * 100) / 100;
+      if (totalRub < 200) { user.state = null; saveBotUsers(); return ctx.reply("Минимальная сумма заказа — 200 ₽. Добавь товары в корзину.", { reply_markup: mainKeyboard() }); }
+      const order = {
+        id: crypto.randomBytes(8).toString("hex"),
+        clientId: null,
+        telegramUserId: Number(ctx.from.id),
+        buyerUsername: ctx.from.username || "",
+        recipientUsername: "@" + username,
+        items,
+        totalRub,
+        status: "Ожидает проверки оплаты",
+        createdAt: Date.now(),
+        paymentReportedAt: null,
+        source: "telegram-bot"
+      };
+      orders.push(order); saveOrders();
+      const notified = await notifyAdminOrder(order, ctx);
+      user.cart = []; user.state = null; saveBotUsers();
+      const extra = notified
+        ? "\n\nАдминистратор получил заказ и свяжется с тобой для оплаты и доставки."
+        : "\n\nЗаказ сохранён, но администратор пока не подключил уведомления. Напиши @vladubrat7.";
+      return ctx.reply("✅ <b>Заказ #" + order.id + " создан!</b>\n\nПолучатель: @" + username + "\nСумма: " + money(totalRub) + "\nСтатус: ожидает обработки." + extra, {
+        parse_mode: "HTML", reply_markup: mainKeyboard()
+      });
+    }
+    if (user.state === "promo") {
+      const code = text.toUpperCase().replace(/[^A-Z0-9]/g, "");
+      const inviterId = referralData.promoCodes[code];
+      if (!/^[A-Z0-9]{8}$/.test(code) || !inviterId) return ctx.reply("❌ Промокод не найден. Проверь код и отправь ещё раз.", { reply_markup: backKeyboard() });
+      if (String(inviterId) === String(ctx.from.id)) return ctx.reply("Нельзя активировать собственный промокод.", { reply_markup: backKeyboard() });
+      if (user.usedPromo) return ctx.reply("Ты уже активировал промокод.", { reply_markup: mainKeyboard() });
+      user.usedPromo = code; saveBotUsers();
+      referralData.counts[inviterId] = Number(referralData.counts[inviterId] || 0) + 1; saveReferralData();
+      user.state = null; saveBotUsers();
+      return ctx.reply("🎉 Промокод успешно активирован! Приглашение засчитано владельцу кода.", { reply_markup: mainKeyboard() });
+    }
+    if (user.state === "support") {
+      const message = text.slice(0, 2000);
+      if (!adminChatId) return ctx.reply("Поддержка временно не подключена. Напиши @vladubrat7.");
+      try {
+        supportMessages.push({ id: crypto.randomBytes(8).toString("hex"), userId: Number(ctx.from.id), username: ctx.from.username || "", from: "user", text: message, createdAt: Date.now() });
+        saveSupportMessages();
+        await bot.api.sendMessage(adminChatId, "💬 <b>Сообщение в поддержку</b>\nОт: " + (ctx.from.username ? "@" + ctx.from.username : ctx.from.first_name) + "\nID: " + ctx.from.id + "\n\n" + message, {
+          parse_mode: "HTML", reply_markup: new InlineKeyboard().text("↩️ Ответить", "support:reply:" + ctx.from.id)
+        });
+        user.state = null; saveBotUsers();
+        return ctx.reply("✅ Сообщение отправлено в поддержку. Ответ придёт сюда.", { reply_markup: mainKeyboard() });
+      } catch (error) { return ctx.reply("Не удалось отправить сообщение. Попробуй позже."); }
+    }
+
+    if (text === "🎁 Каталог подарков") return sendCatalog(ctx, 0, "all");
+    if (text === "⭐ Telegram Premium") return ctx.reply("⭐ <b>Telegram Premium</b>\n\nВыбери срок подписки:", { parse_mode: "HTML", reply_markup: premiumKeyboard() });
+    if (text === "🛒 Корзина") return ctx.reply(cartText(user.cart), { parse_mode: "HTML", reply_markup: cartKeyboard(user.cart) });
+    if (text === "🎉 Бонусы") {
+      const count = user.referrals.length;
+      const link = "https://t.me/" + (await bot.api.getMe()).username + "?start=ref_" + ctx.from.id;
+      const kb = new InlineKeyboard().url("📨 Пригласить друзей", "https://t.me/share/url?url=" + encodeURIComponent(link) + "&text=" + encodeURIComponent("Заходи в магазин подарков Telegram!")).text("🎟 Ввести промокод", "bonus:promo").row().text("🏠 Меню", "menu");
+      return ctx.reply("🎉 <b>Бонусная программа</b>\n\nТвоя ссылка:\n<code>" + link + "</code>\n\nПриглашено: <b>" + count + "/50</b>\n" + (count >= 50 ? "🎁 Цель достигнута! Напиши администратору для получения Premium." : "До награды осталось: " + (50 - count) + " приглашений."), { parse_mode: "HTML", reply_markup: kb });
+    }
+    if (text === "📦 Мои покупки") {
+      const mine = orders.filter(order => Number(order.telegramUserId) === Number(ctx.from.id)).sort((a,b) => b.createdAt-a.createdAt).slice(0, 10);
+      if (!mine.length) return ctx.reply("📦 У тебя пока нет заказов.", { reply_markup: mainKeyboard() });
+      const lines = mine.map(order => "• #" + order.id + " — " + money(order.totalRub) + "\n  " + order.items.map(item => item.title + (item.quantity > 1 ? " × " + item.quantity : "")).join(", ") + "\n  Статус: " + order.status);
+      return ctx.reply("📦 <b>Последние заказы</b>\n\n" + lines.join("\n\n"), { parse_mode: "HTML", reply_markup: mainKeyboard() });
+    }
+    if (text === "💬 Поддержка") {
+      user.state = "support"; saveBotUsers();
+      return ctx.reply("💬 Напиши сообщение для поддержки. Мы передадим его администратору.", { reply_markup: backKeyboard() });
+    }
+    return next();
   });
 
-  bot.catch((error) => console.error("Telegram bot error:", error.message || error));
+  bot.callbackQuery("bonus:promo", async ctx => {
+    const user = getBotUser(ctx.from.id);
+    user.state = "promo"; saveBotUsers();
+    await ctx.answerCallbackQuery();
+    await ctx.reply("🎟 Отправь промокод сообщением:", { reply_markup: backKeyboard() });
+  });
 
+  bot.catch(error => console.error("Telegram bot error:", error.message || error));
   (async () => {
     try {
       await bot.api.getMe();
-      if (/^https:\/\//i.test(APP_URL)) {
-        await bot.api.setChatMenuButton({
-          menu_button: { type: "web_app", text: "APP", web_app: { url: APP_URL } }
-        });
-      }
-      bot.start().catch((error) => console.error("Telegram polling stopped:", error.message || error));
-      console.log("Telegram bot polling started.");
+      // Intentionally keep the bot entirely in chat: no Web App menu button and no Mini App launch.
+      await bot.api.setChatMenuButton({ menu_button: { type: "commands" } });
+      bot.start().catch(error => console.error("Telegram polling stopped:", error.message || error));
+      console.log("Telegram chat storefront polling started.");
     } catch (error) {
       console.error("Telegram bot could not initialize:", error.message || error);
       bot = null;
     }
   })();
 }
-
 app.use((req, res) => {
   if (req.path.startsWith("/api/")) return res.status(404).json({ error: "API endpoint not found." });
   res.status(404).send("Not found");
