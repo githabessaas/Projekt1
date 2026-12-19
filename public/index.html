@@ -246,7 +246,13 @@
       <button class="cart-pay" id="resultOkay">Понятно</button>
     </section>
   </div>
-  <script>
+  <button class="support-fab" id="openSupport" aria-label="Техподдержка">🤖</button>
+<div class="overlay support-overlay" id="supportOverlay"><section class="support-sheet" role="dialog" aria-label="Чат техподдержки">
+<header class="support-head"><div class="support-head-avatar">🤖</div><div><div class="support-head-title">Техподдержка 24/7</div><div class="support-head-sub">Поможем с заказом и работой магазина</div></div><button class="support-close" id="closeSupport">×</button></header>
+<div class="support-messages" id="supportMessages"></div><div class="support-status" id="supportStatus">Мы на связи и готовы помочь.</div>
+<div class="support-compose"><textarea id="supportInput" rows="1" maxlength="2000" placeholder="Напишите сообщение…"></textarea><button class="support-send" id="sendSupport">➤</button></div></section></div>
+
+<script>
     const grid = document.getElementById("giftGrid");
     const overlay = document.getElementById("overlay");
     const art = document.getElementById("selectedArt");
@@ -779,10 +785,5 @@
     loadGifts();
   </script>
 
-<button class="support-fab" id="openSupport" aria-label="Техподдержка">🤖</button>
-<div class="overlay support-overlay" id="supportOverlay"><section class="support-sheet" role="dialog" aria-label="Чат техподдержки">
-<header class="support-head"><div class="support-head-avatar">🤖</div><div><div class="support-head-title">Техподдержка 24/7</div><div class="support-head-sub">Поможем с заказом и работой магазина</div></div><button class="support-close" id="closeSupport">×</button></header>
-<div class="support-messages" id="supportMessages"></div><div class="support-status" id="supportStatus">Мы на связи и готовы помочь.</div>
-<div class="support-compose"><textarea id="supportInput" rows="1" maxlength="2000" placeholder="Напишите сообщение…"></textarea><button class="support-send" id="sendSupport">➤</button></div></section></div>
 </body>
 </html>
