@@ -222,7 +222,7 @@ if (BOT_TOKEN) {
     const orderId = ctx.match[2];
     const order = orders.find(item => item.id === orderId);
     if (!order) return ctx.answerCallbackQuery({ text: "Заказ не найден.", show_alert: true });
-    if (order.status !== "Ожидание") {
+    if (order.status !== "Ожидание" && order.status !== "Ожидает проверки оплаты") {
       return ctx.answerCallbackQuery({ text: "Этот заказ уже обработан." });
     }
     order.status = action === "approve" ? "Подтверждено" : "Отменено";
