@@ -146,31 +146,9 @@
     .support-compose textarea{flex:1;min-width:0;max-height:100px;resize:none;border:1px solid #344c6b;border-radius:14px;background:#0b1523;color:#edf5ff;padding:11px;font:inherit;font-size:13px}
     .support-send{width:44px;flex:none;border:0;border-radius:13px;background:#347fc5;color:white;font-size:19px;font-weight:900}.support-send:disabled{opacity:.5}
 
-.brand-loader{position:fixed;inset:0;z-index:1000;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:18px;background:radial-gradient(ellipse at 50% 42%,#1b2436 0%,#090d18 62%,#05070d 100%);opacity:1;visibility:visible;transition:opacity .55s ease,visibility .55s ease}
-.brand-loader.is-hidden{opacity:0;visibility:hidden;pointer-events:none}
-.brand-loader-title{display:flex;align-items:center;gap:.22em;font-family:Arial,Helvetica,sans-serif;font-size:clamp(42px,12vw,76px);font-weight:950;letter-spacing:-.075em;line-height:1.05;-webkit-font-smoothing:antialiased;text-rendering:geometricPrecision}
-.brand-loader-word{display:inline-flex;gap:0}
-.brand-loader-char{display:inline-block;color:#596273;opacity:.98;transform:translateY(12px);animation:loaderWhite .55s cubic-bezier(.2,.8,.2,1) forwards}
-.brand-loader-word.red .brand-loader-char{animation-name:loaderRed}
-.brand-loader-word.white .brand-loader-char{animation-name:loaderWhite}
-.brand-loader-word .brand-loader-char:nth-child(1){animation-delay:.15s}
-.brand-loader-word .brand-loader-char:nth-child(2){animation-delay:.28s}
-.brand-loader-word .brand-loader-char:nth-child(3){animation-delay:.41s}
-.brand-loader-word .brand-loader-char:nth-child(4){animation-delay:.54s}
-.brand-loader-word .brand-loader-char:nth-child(5){animation-delay:.67s}
-.brand-loader-word .brand-loader-char:nth-child(6){animation-delay:.80s}
-@keyframes loaderRed{to{color:#f02d3a;transform:translateY(0);text-shadow:0 0 24px rgba(240,45,58,.22)}}
-@keyframes loaderWhite{to{color:#fff;transform:translateY(0);text-shadow:0 0 20px rgba(255,255,255,.13)}}
-.brand-loader-caption{font-size:10px;font-weight:800;letter-spacing:.42em;text-transform:uppercase;color:#77849a}
-.brand-loader-track{width:128px;height:2px;overflow:hidden;border-radius:4px;background:#263044}
-.brand-loader-progress{width:100%;height:100%;background:linear-gradient(90deg,#f02d3a,#fff);transform:scaleX(0);transform-origin:left;animation:loaderProgress 6s linear forwards}
-@keyframes loaderProgress{to{transform:scaleX(1)}}
-
 </style>
 </head>
-<body>
-  <div class="brand-loader" id="brandLoader" aria-label="Zлой Реж — загрузка"><div class="brand-loader-title"><span class="brand-loader-word red"><span class="brand-loader-char">Z</span><span class="brand-loader-char">л</span><span class="brand-loader-char">о</span><span class="brand-loader-char">й</span></span><span class="brand-loader-word white"><span class="brand-loader-char">Р</span><span class="brand-loader-char">е</span><span class="brand-loader-char">ж</span></span></div><div class="brand-loader-caption">Загрузка магазина</div><div class="brand-loader-track"><div class="brand-loader-progress"></div></div></div>
-  <div class="snow-layer" id="snowLayer" aria-hidden="true"></div>
+<body><div class="snow-layer" id="snowLayer" aria-hidden="true"></div>
   <main class="wrap">
     <header class="top"><div class="brand">GIFT<span>MARKET</span></div><div class="top-actions"><button class="bonus-trigger" id="openBonus">🎁 Бонус</button><button class="cart-trigger" id="openPurchases">📦 Мои заказы</button><button class="cart-trigger" id="openCart">🛒 Корзина <span class="cart-count" id="cartCount">0</span></button></div></header>
     <section class="hero"><div class="eyebrow">Магазин подарков</div><h1>Выбирай подарок<br>для близких</h1></section>
@@ -274,9 +252,7 @@
 <div class="support-messages" id="supportMessages"></div><div class="support-status" id="supportStatus">Мы на связи и готовы помочь.</div>
 <div class="support-compose"><textarea id="supportInput" rows="1" maxlength="2000" placeholder="Напишите сообщение…"></textarea><button class="support-send" id="sendSupport">➤</button></div></section></div>
 
-<script>
-    const loaderStartedAt = Date.now();
-    window.addEventListener("load", () => { const loader = document.getElementById("brandLoader"); const remaining = Math.max(0, 6000 - (Date.now() - loaderStartedAt)); setTimeout(() => loader?.classList.add("is-hidden"), remaining); });\n    const grid = document.getElementById("giftGrid");
+<script>\n    const grid = document.getElementById("giftGrid");
     const overlay = document.getElementById("overlay");
     const art = document.getElementById("selectedArt");
     const notice = document.getElementById("paymentNotice");
