@@ -1,11 +1,12 @@
 {
   "name": "projekt1-telegram-gift-market",
-  "version": "1.0.0",
+  "version": "2.0.0",
   "private": true,
-  "description": "Telegram bot and Mini App storefront for Telegram gifts",
+  "description": "Telegram Mini App gift storefront and Telegram bot",
   "main": "server.js",
   "scripts": {
-    "start": "node server.js"
+    "start": "node server.js",
+    "check": "node --check server.js && node --check public/app.js"
   },
   "engines": {
     "node": ">=20"
