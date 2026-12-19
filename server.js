@@ -555,6 +555,25 @@ function startTelegramBot() {
     }
   }
 
+  async function connectAdmin(ctx) {
+    const username = String(ctx.from?.username || "").toLowerCase();
+    if (username !== ADMIN_USERNAME) return false;
+    if (ctx.chat?.type !== "private") {
+      await ctx.reply("Откройте бота в личных сообщениях и отправьте /start.");
+      return false;
+    }
+    adminChatId = String(ctx.chat.id);
+    writeJson(ADMIN_FILE, {
+      chatId: adminChatId,
+      username: ADMIN_USERNAME,
+      userId: Number(ctx.from.id),
+      connectedAt: Date.now()
+    });
+    console.log("Admin Telegram chat connected:", adminChatId);
+    await ctx.reply("✅ Админ-чат успешно подключён. Этот аккаунт будет получать уведомления о заказах и оплатах.");
+    return true;
+  }
+
   bot.command("start", async (ctx) => {
     const user = getBotUser(ctx.from.id);
     const payload = String(ctx.match || "").trim();
@@ -573,18 +592,17 @@ function startTelegramBot() {
     user.state = null;
     saveBotUsers();
     if (String(ctx.from?.username || "").toLowerCase() === ADMIN_USERNAME) {
-      adminChatId = ctx.chat.id;
-      writeJson(ADMIN_FILE, { chatId: adminChatId, username: ADMIN_USERNAME, userId: ctx.from.id });
-      await ctx.reply("✅ Админ-чат подключён. Уведомления о заказах и поддержке будут приходить сюда.");
+      await connectAdmin(ctx);
     }
     await showMenu(ctx);
   });
 
   bot.command("admin2005", async (ctx) => {
-    if (String(ctx.from?.username || "").toLowerCase() !== ADMIN_USERNAME) return ctx.reply("Нет доступа.");
-    adminChatId = ctx.chat.id;
-    writeJson(ADMIN_FILE, { chatId: adminChatId, username: ADMIN_USERNAME, userId: ctx.from.id });
-    await ctx.reply("✅ Админ-чат сохранён. Уведомления магазина подключены.", { reply_markup: mainKeyboard() });
+    if (String(ctx.from?.username || "").toLowerCase() !== ADMIN_USERNAME) {
+      return ctx.reply("⛔ Нет доступа. Команда доступна только @vladubrat7.");
+    }
+    await connectAdmin(ctx);
+    await ctx.reply("Проверка подключения завершена.", { reply_markup: mainKeyboard() });
   });
 
   bot.callbackQuery("noop", async ctx => ctx.answerCallbackQuery());
@@ -797,7 +815,18 @@ function startTelegramBot() {
   bot.catch(error => console.error("Telegram bot error:", error.message || error));
   (async () => {
     try {
-      await bot.api.getMe();
+      const me = await bot.api.getMe();
+      console.log("Telegram bot authenticated:", me.username || me.id);
+
+      // Remove any stale webhook before starting long polling. A configured webhook
+      // prevents getUpdates from receiving /start updates.
+      try {
+        await bot.api.deleteWebhook({ drop_pending_updates: false });
+        console.log("Telegram webhook cleared; polling can start.");
+      } catch (webhookError) {
+        console.warn("Could not clear Telegram webhook:", webhookError.message);
+      }
+
       try {
         const live = await bot.api.getAvailableGifts();
         const known = new Map(FALLBACK_GIFTS.map(item => [String(item.id), item]));
@@ -819,12 +848,23 @@ function startTelegramBot() {
       } catch (error) {
         console.warn("Live Telegram gifts unavailable; using fallback catalogue:", error.message);
       }
-      // Keep both entry points available: launch the Mini App from the Telegram menu or the /start message.
-      await bot.api.setChatMenuButton({
-        menu_button: { type: "web_app", text: "APP", web_app: { url: APP_URL } }
+      // Menu-button setup is optional: its failure must never prevent /start and admin chat registration.
+      try {
+        await bot.api.setChatMenuButton({
+          menu_button: { type: "web_app", text: "APP", web_app: { url: APP_URL } }
+        });
+      } catch (menuError) {
+        console.warn("Telegram APP menu button was not updated:", menuError.message);
+      }
+
+      // Start polling regardless of optional Telegram UI configuration.
+      bot.start({
+        drop_pending_updates: false,
+        allowed_updates: ["message", "callback_query"]
+      }).catch(error => {
+        console.error("Telegram polling stopped:", error.message || error);
       });
-      bot.start().catch(error => console.error("Telegram polling stopped:", error.message || error));
-      console.log("Telegram chat storefront polling started.");
+      console.log("Telegram chat storefront polling started. Send /start to connect the admin account.");
     } catch (error) {
       console.error("Telegram bot could not initialize:", error.message || error);
       bot = null;
