@@ -267,7 +267,8 @@
 <div class="support-messages" id="supportMessages"></div><div class="support-status" id="supportStatus">Мы на связи и готовы помочь.</div>
 <div class="support-compose"><textarea id="supportInput" rows="1" maxlength="2000" placeholder="Напишите сообщение…"></textarea><button class="support-send" id="sendSupport">➤</button></div></section></div>
 
-<script>\n    const loaderStartedAt=Date.now();
+<script>
+    const loaderStartedAt=Date.now();
     window.addEventListener("load",()=>{const loader=document.getElementById("brandLoader");setTimeout(()=>loader?.classList.add("is-hidden"),Math.max(0,6000-(Date.now()-loaderStartedAt)));});
     const grid = document.getElementById("giftGrid");
     const overlay = document.getElementById("overlay");
