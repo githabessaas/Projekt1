@@ -7,19 +7,30 @@
   <title>Gift Market</title>
   <script defer src="https://telegram.org/js/telegram-web-app.js"></script>
   <script>
-    function initializeTelegramMiniApp() {
-      try {
-        const webApp = window.Telegram && window.Telegram.WebApp;
-        if (!webApp) return;
-        webApp.ready();
-        webApp.expand();
-        try { webApp.setHeaderColor("#090d18"); webApp.setBackgroundColor("#090d18"); } catch (_) {}
-      } catch (error) {
-        console.error("Telegram Mini App initialization failed:", error);
+    // Do not wait for window.load: the deferred Telegram SDK may be slow in iOS WebView.
+    (function bootTelegramMiniApp() {
+      let readySent = false;
+      function initializeTelegramMiniApp() {
+        if (readySent) return true;
+        try {
+          const webApp = window.Telegram && window.Telegram.WebApp;
+          if (!webApp || typeof webApp.ready !== "function") return false;
+          readySent = true;
+          webApp.ready();
+          try { webApp.expand(); } catch (_) {}
+          try { webApp.setHeaderColor("#090d18"); webApp.setBackgroundColor("#090d18"); } catch (_) {}
+          return true;
+        } catch (error) {
+          console.error("Telegram Mini App initialization failed:", error);
+          return false;
+        }
       }
-    }
-    window.addEventListener("load", initializeTelegramMiniApp, { once: true });
-    if (document.readyState === "complete") initializeTelegramMiniApp();
+      if (initializeTelegramMiniApp()) return;
+      const retry = setInterval(() => {
+        if (initializeTelegramMiniApp()) clearInterval(retry);
+      }, 50);
+      window.addEventListener("load", initializeTelegramMiniApp, { once: true });
+    })();
   </script>
   <style>
     :root{color-scheme:light;--bg:#f4f6fb;--card:#fff;--ink:#202431;--muted:#858b9b;--line:#e8ebf2;--blue:#2787f5;--blue2:#1674e8;--shadow:0 8px 26px rgba(34,53,91,.07)}
