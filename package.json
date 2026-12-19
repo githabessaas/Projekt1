@@ -5,7 +5,7 @@
   "description": "Telegram Mini App gift storefront and Telegram bot",
   "main": "server.js",
   "scripts": {
-    "start": "node server.js",
+    "start": "npm run check && node server.js",
     "check": "node --check server.js && node --check public/app.js"
   },
   "engines": {
