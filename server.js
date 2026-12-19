@@ -543,7 +543,11 @@ function startTelegramBot() {
       await ctx.editMessageText(text, { parse_mode: "HTML", reply_markup: new InlineKeyboard().text("🎁 Каталог", "catalog:0:all").text("⭐ Premium", "premium:show").row().text("🛒 Корзина", "cart:show") });
       await ctx.reply("Выбери нужный раздел:", { reply_markup: mainKeyboard() });
     } else {
-      await ctx.reply(text, { parse_mode: "HTML", reply_markup: mainKeyboard() });
+      await ctx.reply(text + "\\n\\nНажми кнопку ниже, чтобы открыть магазин:", {
+        parse_mode: "HTML",
+        reply_markup: new InlineKeyboard().webApp("🚀 Открыть приложение", APP_URL)
+      });
+      await ctx.reply("Или выбери действие прямо в чате:", { reply_markup: mainKeyboard() });
     }
   }
 
@@ -811,8 +815,10 @@ function startTelegramBot() {
       } catch (error) {
         console.warn("Live Telegram gifts unavailable; using fallback catalogue:", error.message);
       }
-      // Intentionally keep the bot entirely in chat: no Web App menu button and no Mini App launch.
-      await bot.api.setChatMenuButton({ menu_button: { type: "commands" } });
+      // Keep both entry points available: launch the Mini App from the Telegram menu or the /start message.
+      await bot.api.setChatMenuButton({
+        menu_button: { type: "web_app", text: "APP", web_app: { url: APP_URL } }
+      });
       bot.start().catch(error => console.error("Telegram polling stopped:", error.message || error));
       console.log("Telegram chat storefront polling started.");
     } catch (error) {
