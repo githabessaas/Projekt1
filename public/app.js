@@ -302,6 +302,30 @@
     });
     document.getElementById("closeCheckoutConfirm").addEventListener("click", () => { confirmOverlay.classList.remove("show"); cartOverlay.classList.add("show"); });
     document.getElementById("backToCart").addEventListener("click", () => { confirmOverlay.classList.remove("show"); cartOverlay.classList.add("show"); });
+    document.getElementById("copyCardNumber").addEventListener("click", async () => {
+      const cardNumber = document.getElementById("paymentCardNumber").textContent.replace(/\\s+/g, "");
+      const button = document.getElementById("copyCardNumber");
+      try {
+        if (navigator.clipboard && window.isSecureContext) {
+          await navigator.clipboard.writeText(cardNumber);
+        } else {
+          const field = document.createElement("textarea");
+          field.value = cardNumber;
+          field.setAttribute("readonly", "");
+          field.style.position = "fixed";
+          field.style.opacity = "0";
+          document.body.appendChild(field);
+          field.select();
+          const copied = document.execCommand("copy");
+          field.remove();
+          if (!copied) throw new Error("copy failed");
+        }
+        button.textContent = "✓ Номер карты скопирован";
+      } catch (_) {
+        button.textContent = "Не удалось скопировать — удерживай номер";
+      }
+      setTimeout(() => { button.textContent = "📋 Скопировать номер карты"; }, 2200);
+    });
     document.getElementById("closePayment").addEventListener("click", () => showCheckoutResult(true));
     document.getElementById("cancelPayment").addEventListener("click", () => showCheckoutResult(true));
     document.getElementById("paymentDone").addEventListener("click", async () => {
