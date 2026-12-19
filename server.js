@@ -441,6 +441,11 @@ function mainKeyboard() {
     is_persistent: true
   };
 }
+function adminKeyboard() {
+  const keyboard = mainKeyboard().keyboard.slice();
+  keyboard.push([{ text: "📊 Статистика" }, { text: "📣 Рассылка" }]);
+  return { keyboard, resize_keyboard: true, is_persistent: true };
+}
 function backKeyboard() {
   return { keyboard: [[{ text: "⬅️ В меню" }]], resize_keyboard: true, is_persistent: true };
 }
@@ -546,11 +551,11 @@ function startTelegramBot() {
       await ctx.editMessageText(text, { parse_mode: "HTML", reply_markup: new InlineKeyboard().text("🎁 Каталог", "catalog:0:all").text("⭐ Premium", "premium:show").row().text("🛒 Корзина", "cart:show") });
       await ctx.reply("Выбери нужный раздел:", { reply_markup: mainKeyboard() });
     } else {
-      await ctx.reply(text + "\\n\\nНажми кнопку ниже, чтобы открыть магазин:", {
+      await ctx.reply(text + "\n\nНажми кнопку ниже, чтобы открыть магазин:", {
         parse_mode: "HTML",
         reply_markup: new InlineKeyboard().webApp("🚀 Открыть приложение", APP_URL)
       });
-      await ctx.reply("Или выбери действие прямо в чате:", { reply_markup: mainKeyboard() });
+      await ctx.reply("Или выбери действие прямо в чате:", { reply_markup: isAdmin(ctx) ? adminKeyboard() : mainKeyboard() });
     }
   }
 
@@ -755,6 +760,45 @@ function startTelegramBot() {
       user.state = null; saveBotUsers();
       return showMenu(ctx);
     }
+    if (isAdmin(ctx) && user.state === "broadcast") {
+      user.state = null;
+      saveBotUsers();
+      const broadcastText = text.slice(0, 4000);
+      if (!broadcastText || broadcastText.startsWith("/")) {
+        return ctx.reply("Рассылка отменена. Нажмите «📣 Рассылка», чтобы начать заново.", { reply_markup: adminKeyboard() });
+      }
+      const recipients = Object.keys(botUsers).filter(id => id !== String(ctx.from.id));
+      let sent = 0;
+      let failed = 0;
+      for (const id of recipients) {
+        try {
+          await bot.api.sendMessage(Number(id), broadcastText);
+          sent++;
+        } catch (error) {
+          failed++;
+          console.warn("Broadcast delivery failed for", id, error.message);
+        }
+      }
+      return ctx.reply("📣 Рассылка завершена.\n\nДоставлено: " + sent + "\nНе доставлено: " + failed + "\nВсего получателей: " + recipients.length, { reply_markup: adminKeyboard() });
+    }
+
+    if (isAdmin(ctx) && text === "📊 Статистика") {
+      const paidOrders = orders.filter(order => order.status === "Подтверждено");
+      const paidTotal = paidOrders.reduce((sum, order) => sum + Number(order.totalRub || 0), 0);
+      return ctx.reply(
+        "📊 <b>Статистика магазина</b>\n\n" +
+        "👥 Всего пользователей: <b>" + Object.keys(botUsers).length + "</b>\n" +
+        "✅ Оплаченных заказов: <b>" + paidOrders.length + "</b>\n" +
+        "💰 Всего оплачено: <b>" + money(paidTotal) + "</b>",
+        { parse_mode: "HTML", reply_markup: adminKeyboard() }
+      );
+    }
+    if (isAdmin(ctx) && text === "📣 Рассылка") {
+      user.state = "broadcast";
+      saveBotUsers();
+      return ctx.reply("📣 Отправьте следующим сообщением текст рассылки для всех пользователей бота. Для отмены нажмите «⬅️ В меню».", { reply_markup: backKeyboard() });
+    }
+
     if (user.state === "recipient") {
       const username = safeUsername(text);
       if (!username) return ctx.reply("❗ Неверный username. Отправь @username (5–32 символа).", { reply_markup: backKeyboard() });
