@@ -5,19 +5,21 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="theme-color" content="#090d18">
   <title>Gift Market</title>
-  <script src="https://telegram.org/js/telegram-web-app.js"></script>
+  <script defer src="https://telegram.org/js/telegram-web-app.js"></script>
   <script>
-    // Initialize Telegram Mini App immediately after the official SDK is available.
-    try {
-      const webApp = window.Telegram && window.Telegram.WebApp;
-      if (webApp) {
+    function initializeTelegramMiniApp() {
+      try {
+        const webApp = window.Telegram && window.Telegram.WebApp;
+        if (!webApp) return;
         webApp.ready();
         webApp.expand();
         try { webApp.setHeaderColor("#090d18"); webApp.setBackgroundColor("#090d18"); } catch (_) {}
+      } catch (error) {
+        console.error("Telegram Mini App initialization failed:", error);
       }
-    } catch (error) {
-      console.error("Telegram Mini App initialization failed:", error);
     }
+    window.addEventListener("load", initializeTelegramMiniApp, { once: true });
+    if (document.readyState === "complete") initializeTelegramMiniApp();
   </script>
   <style>
     :root{color-scheme:light;--bg:#f4f6fb;--card:#fff;--ink:#202431;--muted:#858b9b;--line:#e8ebf2;--blue:#2787f5;--blue2:#1674e8;--shadow:0 8px 26px rgba(34,53,91,.07)}
@@ -269,7 +271,17 @@
 
 <script>
     const loaderStartedAt=Date.now();
-    window.addEventListener("load",()=>{const loader=document.getElementById("brandLoader");setTimeout(()=>loader?.classList.add("is-hidden"),Math.max(0,6000-(Date.now()-loaderStartedAt)));});
+    let loaderWasHidden=false;
+    function hideBrandLoader(){
+      if(loaderWasHidden)return;
+      loaderWasHidden=true;
+      document.getElementById("brandLoader")?.classList.add("is-hidden");
+    }
+    // Hide the splash six seconds after the app script starts; do not depend on window.load.
+    setTimeout(hideBrandLoader,Math.max(0,6000-(Date.now()-loaderStartedAt)));
+    // A final watchdog prevents a stuck splash if a browser/webview delays timers or load events.
+    window.addEventListener("load",()=>setTimeout(hideBrandLoader,100),{once:true});
+    setTimeout(hideBrandLoader,9000);
     const grid = document.getElementById("giftGrid");
     const overlay = document.getElementById("overlay");
     const art = document.getElementById("selectedArt");
