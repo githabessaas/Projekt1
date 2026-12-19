@@ -418,7 +418,7 @@ const fallbackGifts=[
         render();
         if (!data.live) {
           const foot = document.querySelector(".foot");
-          foot.textContent = "Демонстрационный список. Добавьте BOT_TOKEN, чтобы загружать актуальные подарки и официальную анимацию Telegram.";
+          foot.textContent = "Показан резервный каталог. Подключите Telegram-бота, чтобы получать актуальный список подарков.";
         }
       } catch (error) {
         gifts = fallbackGifts.map(gift => ({...gift,title:officialGiftNames[String(gift.id)] || gift.name}));
