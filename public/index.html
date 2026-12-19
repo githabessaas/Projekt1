@@ -146,9 +146,24 @@
     .support-compose textarea{flex:1;min-width:0;max-height:100px;resize:none;border:1px solid #344c6b;border-radius:14px;background:#0b1523;color:#edf5ff;padding:11px;font:inherit;font-size:13px}
     .support-send{width:44px;flex:none;border:0;border-radius:13px;background:#347fc5;color:white;font-size:19px;font-weight:900}.support-send:disabled{opacity:.5}
 
+
+.brand-loader{position:fixed;inset:0;z-index:10000;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:18px;background:radial-gradient(ellipse at 50% 42%,#1b2436 0%,#090d18 62%,#05070d 100%);opacity:1;visibility:visible;transition:opacity .45s ease,visibility .45s ease}
+.brand-loader.is-hidden{opacity:0;visibility:hidden;pointer-events:none}
+.brand-loader-title{display:flex;align-items:center;gap:.22em;font-family:Arial,Helvetica,sans-serif;font-size:clamp(42px,12vw,76px);font-weight:950;letter-spacing:-.075em;line-height:1.05}
+.brand-loader-word{display:inline-flex}
+.brand-loader-char{display:inline-block;color:#596273;transform:translateY(10px);animation:loaderWhite .5s ease forwards}
+.brand-loader-word.red .brand-loader-char{animation-name:loaderRed}
+.brand-loader-word .brand-loader-char:nth-child(1){animation-delay:.12s}.brand-loader-word .brand-loader-char:nth-child(2){animation-delay:.24s}.brand-loader-word .brand-loader-char:nth-child(3){animation-delay:.36s}.brand-loader-word .brand-loader-char:nth-child(4){animation-delay:.48s}
+.brand-loader-word.white .brand-loader-char:nth-child(1){animation-delay:.6s}.brand-loader-word.white .brand-loader-char:nth-child(2){animation-delay:.72s}.brand-loader-word.white .brand-loader-char:nth-child(3){animation-delay:.84s}
+@keyframes loaderRed{to{color:#f02d3a;transform:translateY(0);text-shadow:0 0 22px #f02d3a33}}@keyframes loaderWhite{to{color:#fff;transform:translateY(0)}}
+.brand-loader-caption{font-size:10px;font-weight:800;letter-spacing:.35em;color:#77849a;text-transform:uppercase}
+.brand-loader-track{width:128px;height:2px;background:#263044;overflow:hidden;border-radius:4px}.brand-loader-progress{height:100%;width:100%;background:linear-gradient(90deg,#f02d3a,#fff);transform:scaleX(0);transform-origin:left;animation:loaderProgress 6s linear forwards}
+@keyframes loaderProgress{to{transform:scaleX(1)}}
+
 </style>
 </head>
-<body><div class="snow-layer" id="snowLayer" aria-hidden="true"></div>
+<body>
+<div class="brand-loader" id="brandLoader"><div class="brand-loader-title"><span class="brand-loader-word red"><span class="brand-loader-char">Z</span><span class="brand-loader-char">л</span><span class="brand-loader-char">о</span><span class="brand-loader-char">й</span></span><span class="brand-loader-word white"><span class="brand-loader-char">Р</span><span class="brand-loader-char">е</span><span class="brand-loader-char">ж</span></span></div><div class="brand-loader-caption">Загрузка магазина</div><div class="brand-loader-track"><div class="brand-loader-progress"></div></div></div><div class="snow-layer" id="snowLayer" aria-hidden="true"></div>
   <main class="wrap">
     <header class="top"><div class="brand">GIFT<span>MARKET</span></div><div class="top-actions"><button class="bonus-trigger" id="openBonus">🎁 Бонус</button><button class="cart-trigger" id="openPurchases">📦 Мои заказы</button><button class="cart-trigger" id="openCart">🛒 Корзина <span class="cart-count" id="cartCount">0</span></button></div></header>
     <section class="hero"><div class="eyebrow">Магазин подарков</div><h1>Выбирай подарок<br>для близких</h1></section>
@@ -252,7 +267,9 @@
 <div class="support-messages" id="supportMessages"></div><div class="support-status" id="supportStatus">Мы на связи и готовы помочь.</div>
 <div class="support-compose"><textarea id="supportInput" rows="1" maxlength="2000" placeholder="Напишите сообщение…"></textarea><button class="support-send" id="sendSupport">➤</button></div></section></div>
 
-<script>\n    const grid = document.getElementById("giftGrid");
+<script>\n    const loaderStartedAt=Date.now();
+    window.addEventListener("load",()=>{const loader=document.getElementById("brandLoader");setTimeout(()=>loader?.classList.add("is-hidden"),Math.max(0,6000-(Date.now()-loaderStartedAt)));});
+    const grid = document.getElementById("giftGrid");
     const overlay = document.getElementById("overlay");
     const art = document.getElementById("selectedArt");
     const notice = document.getElementById("paymentNotice");
@@ -289,7 +306,7 @@
       return gifts;
     }
     function artMarkup(gift, large = false) {
-      if (gift.stickerFileId) return '<div class="lottie" data-sticker="' + escapeHtml(gift.stickerFileId) + '"></div>';
+      if (gift.stickerFileId) return '<span class="emoji">' + escapeHtml(gift.emoji || "🎁") + '</span>';
       return '<span class="emoji">' + escapeHtml(gift.emoji || "🎁") + '</span>';
     }
     const externalLibraryPromises = {};
@@ -767,7 +784,8 @@
       layer.appendChild(fragment);
     }
 
-    const supportOverlay=document.getElementById("supportOverlay"),supportUser=window.Telegram?.WebApp?.initDataUnsafe?.user||{},supportList=document.getElementById("supportMessages");\n    function getSupportInitData(){try{const wa=window.Telegram?.WebApp;if(wa){wa.ready();return String(wa.initData||"");}}catch(_){}return "";}
+    const supportOverlay=document.getElementById("supportOverlay"),supportUser=window.Telegram?.WebApp?.initDataUnsafe?.user||{},supportList=document.getElementById("supportMessages");
+    function getSupportInitData(){try{const wa=window.Telegram?.WebApp;if(wa){wa.ready();return String(wa.initData||"");}}catch(_){}return "";}
     let supportPoll=null,supportAvatar="/api/support/avatar/"+Number(supportUser.id||0);
     function supportEscape(v){return String(v||"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));}
     function supportRender(rows){const who=supportUser.username?"@"+supportUser.username:(supportUser.first_name||"Вы");supportList.innerHTML=rows.map(m=>{const staff=m.from==="support",avatar=staff?'<div class="support-avatar bot-avatar">🤖</div>':'<img class="support-avatar" src="'+supportAvatar+'" onerror="this.style.display=\'none\'">';return '<div class="support-message '+(staff?'from-support':'from-user')+'">'+avatar+'<div class="support-bubble-wrap"><div class="support-author">'+(staff?'Техподдержка 24/7':supportEscape(who))+'</div><div class="support-bubble">'+supportEscape(m.text)+'</div><div class="support-time">'+new Date(m.createdAt).toLocaleTimeString("ru-RU",{hour:"2-digit",minute:"2-digit"})+'</div></div></div>';}).join("");supportList.scrollTop=supportList.scrollHeight;}
