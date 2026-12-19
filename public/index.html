@@ -127,7 +127,25 @@
     @keyframes snowfall{0%{transform:translate3d(0,-8vh,0) rotate(0)}100%{transform:translate3d(var(--drift),115vh,0) rotate(420deg)}}
     @media(prefers-reduced-motion:reduce){.snowflake{animation:none;display:none}.gift-art .emoji,.selected-art .emoji,.premium-symbol svg{animation:none}}
 
-  </style>
+  
+    .support-fab{position:fixed;right:18px;bottom:calc(20px + env(safe-area-inset-bottom));z-index:8;width:58px;height:58px;border:1px solid #45658c;border-radius:50%;background:linear-gradient(145deg,#367ec5,#263d70);color:#fff;font-size:27px;box-shadow:0 9px 28px rgba(0,0,0,.45);display:grid;place-items:center}
+    .support-overlay{z-index:30;background:rgba(2,7,16,.78);align-items:center;padding:12px}
+    .support-sheet{width:min(100%,520px);height:min(78dvh,720px);padding:0;display:flex;flex-direction:column;overflow:hidden;border:1px solid #30445f;border-radius:24px;background:#0e1929}
+    .support-head{display:flex;align-items:center;gap:11px;padding:15px 16px;border-bottom:1px solid #263a54;background:linear-gradient(110deg,#172b46,#1e2340)}
+    .support-head-avatar{width:42px;height:42px;display:grid;place-items:center;border-radius:50%;background:#284c77;font-size:23px}
+    .support-head-title{font-size:14px;font-weight:850;color:#f0f6ff}.support-head-sub{font-size:11px;color:#a8bed9;margin-top:3px}
+    .support-close{margin-left:auto;border:0;border-radius:50%;width:32px;height:32px;background:#293b53;color:#d9e8fb;font-size:20px}
+    .support-messages{flex:1;min-height:0;overflow:auto;padding:16px 12px;display:flex;flex-direction:column;gap:14px}
+    .support-message{display:flex;align-items:flex-end;gap:8px;max-width:92%}.support-message.from-user{align-self:flex-end;flex-direction:row-reverse}
+    .support-avatar{width:32px;height:32px;flex:none;border-radius:50%;object-fit:cover;background:#243955}.bot-avatar{display:grid;place-items:center;font-size:18px}
+    .support-bubble-wrap{min-width:0;max-width:calc(100% - 40px)}.support-author{font-size:10px;font-weight:800;color:#9eb8d7;margin:0 7px 5px}
+    .from-user .support-author{text-align:right;color:#9acbff}.support-bubble{padding:10px 12px;border-radius:15px 15px 15px 4px;background:#1a2a40;color:#eaf2ff;font-size:13px;line-height:1.45;overflow-wrap:anywhere;white-space:pre-wrap}
+    .from-user .support-bubble{background:linear-gradient(135deg,#245b91,#31518b);border-radius:15px 15px 4px 15px}
+    .support-time{font-size:9px;color:#778ba7;margin:4px 6px 0}.support-status{padding:0 14px 8px;font-size:10px;color:#8da5c2;min-height:20px}
+    .support-compose{display:flex;gap:8px;padding:10px 12px calc(12px + env(safe-area-inset-bottom));border-top:1px solid #263a54;background:#101d2e}
+    .support-compose textarea{flex:1;min-width:0;max-height:100px;resize:none;border:1px solid #344c6b;border-radius:14px;background:#0b1523;color:#edf5ff;padding:11px;font:inherit;font-size:13px}
+    .support-send{width:44px;flex:none;border:0;border-radius:13px;background:#347fc5;color:white;font-size:19px;font-weight:900}.support-send:disabled{opacity:.5}
+</style>
 </head>
 <body>
   <div class="snow-layer" id="snowLayer" aria-hidden="true"></div>
@@ -743,10 +761,28 @@
       for (let i = 0; i < count; i++) fragment.appendChild(makeSnowflake(layer));
       layer.appendChild(fragment);
     }
+
+    const supportOverlay=document.getElementById("supportOverlay"),supportInitData=window.Telegram?.WebApp?.initData||"",supportUser=window.Telegram?.WebApp?.initDataUnsafe?.user||{},supportList=document.getElementById("supportMessages");
+    let supportPoll=null,supportAvatar="/api/support/avatar/"+Number(supportUser.id||0);
+    function supportEscape(v){return String(v||"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));}
+    function supportRender(rows){const who=supportUser.username?"@"+supportUser.username:(supportUser.first_name||"Вы");supportList.innerHTML=rows.map(m=>{const staff=m.from==="support",avatar=staff?'<div class="support-avatar bot-avatar">🤖</div>':'<img class="support-avatar" src="'+supportAvatar+'" onerror="this.style.display=\'none\'">';return '<div class="support-message '+(staff?'from-support':'from-user')+'">'+avatar+'<div class="support-bubble-wrap"><div class="support-author">'+(staff?'Техподдержка 24/7':supportEscape(who))+'</div><div class="support-bubble">'+supportEscape(m.text)+'</div><div class="support-time">'+new Date(m.createdAt).toLocaleTimeString("ru-RU",{hour:"2-digit",minute:"2-digit"})+'</div></div></div>';}).join("");supportList.scrollTop=supportList.scrollHeight;}
+    async function refreshSupport(){if(!supportInitData){document.getElementById("supportStatus").textContent="Открой приложение через Telegram, чтобы подключить чат.";return;}try{const r=await fetch("/api/support?initData="+encodeURIComponent(supportInitData),{cache:"no-store"}),d=await r.json();if(!r.ok)throw Error(d.error||"Ошибка загрузки");supportAvatar=d.avatarUrl;supportRender(d.messages||[]);document.getElementById("supportStatus").textContent="Мы на связи и готовы помочь.";}catch(e){document.getElementById("supportStatus").textContent=e.message;}}
+    document.getElementById("openSupport").addEventListener("click",()=>{supportOverlay.classList.add("show");refreshSupport();if(supportPoll)clearInterval(supportPoll);supportPoll=setInterval(refreshSupport,4000);});
+    function closeSupport(){supportOverlay.classList.remove("show");if(supportPoll)clearInterval(supportPoll);supportPoll=null;}
+    document.getElementById("closeSupport").addEventListener("click",closeSupport);supportOverlay.addEventListener("click",e=>{if(e.target===supportOverlay)closeSupport();});
+    document.getElementById("sendSupport").addEventListener("click",async()=>{const input=document.getElementById("supportInput"),message=input.value.trim(),status=document.getElementById("supportStatus"),btn=document.getElementById("sendSupport");if(!message)return;if(!supportInitData){status.textContent="Открой приложение через Telegram.";return;}btn.disabled=true;status.textContent="Отправляем…";try{const r=await fetch("/api/support",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({initData:supportInitData,message})}),d=await r.json();if(!r.ok)throw Error(d.error||"Ошибка отправки");input.value="";await refreshSupport();}catch(e){status.textContent=e.message;}finally{btn.disabled=false;}});
+    document.getElementById("supportInput").addEventListener("keydown",e=>{if(e.key==="Enter"&&!e.shiftKey){e.preventDefault();document.getElementById("sendSupport").click();}});
+
     createSnowfall();
 
     renderPremium();
     loadGifts();
   </script>
+
+<button class="support-fab" id="openSupport" aria-label="Техподдержка">🤖</button>
+<div class="overlay support-overlay" id="supportOverlay"><section class="support-sheet" role="dialog" aria-label="Чат техподдержки">
+<header class="support-head"><div class="support-head-avatar">🤖</div><div><div class="support-head-title">Техподдержка 24/7</div><div class="support-head-sub">Поможем с заказом и работой магазина</div></div><button class="support-close" id="closeSupport">×</button></header>
+<div class="support-messages" id="supportMessages"></div><div class="support-status" id="supportStatus">Мы на связи и готовы помочь.</div>
+<div class="support-compose"><textarea id="supportInput" rows="1" maxlength="2000" placeholder="Напишите сообщение…"></textarea><button class="support-send" id="sendSupport">➤</button></div></section></div>
 </body>
 </html>
