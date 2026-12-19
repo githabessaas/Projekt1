@@ -430,6 +430,7 @@ function botCartCount(cart) {
 function mainKeyboard() {
   return {
     keyboard: [
+      [{ text: "🚀 Открыть приложение", web_app: { url: APP_URL } }],
       [{ text: "🎁 Каталог подарков" }, { text: "⭐ Telegram Premium" }],
       [{ text: "🛒 Корзина" }, { text: "🎉 Бонусы" }],
       [{ text: "📦 Мои покупки" }, { text: "💬 Поддержка" }]
