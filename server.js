@@ -343,7 +343,7 @@ app.get("/api/support", (req, res) => {
     .filter((message) => Number(message.userId) === Number(user.id))
     .map(({ id, from, text, createdAt }) => ({ id, from, text, createdAt }));
   res.set("Cache-Control", "no-store");
-  res.json({ messages, avatarUrl: "/api/support/avatar/" + Number(user.id) });
+  res.json({ messages, avatarUrl: "/api/support/avatar/" + Number(user.id), available: Boolean(bot && adminChatId) });
 });
 
 app.post("/api/support", async (req, res) => {
@@ -351,8 +351,7 @@ app.post("/api/support", async (req, res) => {
   if (!user) return res.status(401).json({ error: "Откройте приложение через кнопку APP в Telegram." });
   const message = String(req.body?.message || "").trim().slice(0, 2000);
   if (!message) return res.status(400).json({ error: "Напишите сообщение перед отправкой." });
-  if (!bot) return res.status(503).json({ error: "Бот поддержки временно недоступен. Попробуйте позже." });
-  if (!adminChatId) return res.status(503).json({ error: "Администратор ещё не подключил чат. Аккаунту @vladubrat7 нужно открыть бота и отправить /start." });
+  if (!bot || !adminChatId) return res.status(503).json({ error: "Чат поддержки пока недоступен. Попробуйте позже." });
 
   const entry = {
     id: crypto.randomBytes(8).toString("hex"),
@@ -376,7 +375,7 @@ app.post("/api/support", async (req, res) => {
     res.status(201).json({ ok: true });
   } catch (error) {
     console.error("Support delivery failed:", error.message);
-    res.status(502).json({ error: "Не удалось доставить сообщение поддержке. Попробуйте ещё раз." });
+    res.status(503).json({ error: "Чат поддержки пока недоступен. Попробуйте позже." });
   }
 });
 
@@ -801,7 +800,7 @@ function startTelegramBot() {
     }
     if (user.state === "support") {
       const message = text.slice(0, 2000);
-      if (!adminChatId) return ctx.reply("Поддержка временно не подключена. Напиши @vladubrat7.");
+      if (!bot || !adminChatId) return ctx.reply("Чат поддержки пока недоступен. Попробуй позже.", { reply_markup: mainKeyboard() });
       try {
         supportMessages.push({ id: crypto.randomBytes(8).toString("hex"), userId: Number(ctx.from.id), username: ctx.from.username || "", from: "user", text: message, createdAt: Date.now() });
         saveSupportMessages();
@@ -810,7 +809,7 @@ function startTelegramBot() {
         });
         user.state = null; saveBotUsers();
         return ctx.reply("✅ Сообщение отправлено в поддержку. Ответ придёт сюда.", { reply_markup: mainKeyboard() });
-      } catch (error) { return ctx.reply("Не удалось отправить сообщение. Попробуй позже."); }
+      } catch (error) { console.error("Bot support delivery failed:", error.message); return ctx.reply("Чат поддержки пока недоступен. Попробуй позже.", { reply_markup: mainKeyboard() }); }
     }
 
     if (text === "🎁 Каталог подарков") return sendCatalog(ctx, 0, "all");
