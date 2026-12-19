@@ -109,7 +109,7 @@ app.post("/api/purchases", async (req, res) => {
       "Сумма: " + order.totalRub.toFixed(2) + " ₽",
       "Статус: Ожидание",
       "",
-      "Проверь поступление оплаты перед подтверждением."
+      "Пользователь нажал «Я оплатил». Проверь поступление денег вручную перед подтверждением заказа."
     ];
     try {
       await bot.api.sendMessage(adminChatId, lines.join("\n"), {
