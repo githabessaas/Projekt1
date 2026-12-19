@@ -217,7 +217,6 @@ app.get("/api/sticker/:fileId", async (req, res) => {
   }
 });
 
-
 if(BOT_TOKEN){
  bot=new Bot(BOT_TOKEN);
  bot.command("start",async ctx=>{
