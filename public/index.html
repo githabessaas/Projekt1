@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <meta name="theme-color" content="#f4f6fb">
+  <meta name="theme-color" content="#090d18">
   <title>Gift Market</title>
   <script src="https://telegram.org/js/telegram-web-app.js"></script>
   <script>
@@ -13,7 +13,7 @@
       if (webApp) {
         webApp.ready();
         webApp.expand();
-        try { webApp.setHeaderColor("#f4f6fb"); webApp.setBackgroundColor("#f4f6fb"); } catch (_) {}
+        try { webApp.setHeaderColor("#090d18"); webApp.setBackgroundColor("#090d18"); } catch (_) {}
       }
     } catch (error) {
       console.error("Telegram Mini App initialization failed:", error);
@@ -89,9 +89,46 @@
     @keyframes bob{0%,100%{transform:translateY(0) rotate(-2deg)}50%{transform:translateY(-7px) rotate(2deg)}}@keyframes spin{to{transform:rotate(360deg)}}@keyframes rise{from{transform:translateY(35px);opacity:.5}to{transform:translateY(0);opacity:1}}
     .checkout-sheet{text-align:center}.checkout-icon,.payment-top-icon{width:66px;height:66px;margin:5px auto 12px;border-radius:22px;display:grid;place-items:center;background:linear-gradient(145deg,#e9f4ff,#f3eaff);font-size:31px;box-shadow:0 8px 22px rgba(89,112,190,.12);animation:popIn .35s ease-out}.payment-top-icon{font-size:27px;font-weight:900;color:#1879e8}.checkout-copy{font-size:12px;line-height:1.55;color:#7a8495;margin:9px auto 17px;max-width:340px}.checkout-cancel{width:100%;border:0;background:#f1f3f7;color:#697386;border-radius:13px;padding:13px;margin-top:9px;font-size:13px;font-weight:800}.timer-caption{font-size:11px;color:#8b93a3;font-weight:700;margin-top:7px}.payment-timer{font-size:34px;letter-spacing:1px;font-weight:900;color:#202b3d;margin:2px 0 15px;font-variant-numeric:tabular-nums}.bank-card{display:grid;gap:6px;text-align:left;padding:15px;border:1px solid #e6eaf2;border-radius:16px;background:linear-gradient(130deg,#fff,#f7f9ff);margin:12px 0}.bank-card span{font-size:10px;color:#929aaa}.bank-card strong{font-size:15px;color:#252d3d;margin-bottom:6px}.bank-card .phone-number{font-size:21px;letter-spacing:.5px;color:#1679e8;margin:0}.payment-expired{display:none;margin-top:12px;color:#c04c55;background:#fff0f0;padding:10px;border-radius:11px;font-size:12px}.payment-expired.show{display:block}.checkout-sheet .cart-total{margin-top:12px;text-align:left}.checkout-sheet .cart-pay{transition:transform .18s,box-shadow .18s;box-shadow:0 7px 17px rgba(39,135,245,.18)}.checkout-sheet .cart-pay:active{transform:scale(.98)}@keyframes popIn{from{transform:scale(.78);opacity:.3}to{transform:scale(1);opacity:1}}
     @media(min-width:560px){.grid{grid-template-columns:repeat(3,minmax(0,1fr))}.gift-art{height:130px}.overlay{align-items:center}.sheet{border-radius:25px}}
-  </style>
+
+    /* Dark winter storefront */
+    :root{color-scheme:dark;--bg:#090d18;--card:#131b2b;--ink:#edf3ff;--muted:#91a0b8;--line:#26344a;--blue:#69aaff;--blue2:#3989f5;--shadow:0 12px 30px rgba(0,0,0,.28)}
+    body{background:radial-gradient(ellipse at 50% -10%,#1a2a46 0%,#0b1220 48%,#070b13 100%);color:var(--ink)}
+    .brand span{color:#7db8ff}.pill,.cart-trigger{background:#172b46;color:#a8d1ff;border:1px solid #29466b}
+    .hero{background:linear-gradient(115deg,#182c49,#252345 72%,#302034);border:1px solid #31425e;box-shadow:0 14px 35px rgba(0,0,0,.22)}
+    .eyebrow{color:#a7d1ff}.sub{color:#b4c2d8}
+    .filter{background:#131d2d;color:#b5c3d8;border-color:#2b3b53}.filter.active{background:#1b3555;color:#a9d2ff;border-color:#3e6595}
+    .gift-card,.premium-card,.state,.sheet{background:#131c2b;color:#edf3ff;border-color:#2b3b53}
+    .gift-card{box-shadow:0 10px 24px rgba(0,0,0,.24)}.gift-art,.selected-art{background:radial-gradient(circle at 50% 35%,#263d5e,#172236 72%)}
+    .gift-art:before{background:linear-gradient(110deg,transparent 25%,rgba(190,220,255,.12) 48%,transparent 70%)}
+    .gift-name,.price,.sheet h3,.sheet-price b,.payment-timer{color:#edf3ff}
+    .open-mark,.add-cart{background:#1a304d;color:#b8d9ff;border-color:#304d72}
+    .add-cart.added{background:#153b32;color:#8ee0b6;border-color:#28624f}
+    .premium-cost,.sheet-price,.cart-row-price,.hint,.foot,.recipient-help{color:#91a0b8}
+    .bonus-trigger{background:linear-gradient(120deg,#4a391d,#352a1b);border:1px solid #6c542c;color:#f5d38c}
+    .bonus-hero{background:linear-gradient(135deg,#182a4a,#332d68 60%,#51365f)}
+    .bonus-progress-wrap,.bonus-link{background:#101a2a;border-color:#2c3e59;color:#bfd0e8}
+    .bonus-progress{background:#26364c}.bonus-reward{background:linear-gradient(110deg,#302b1d,#29251c);border-color:#65502c}
+    .bonus-reward-icon{background:#41351f;color:#f5d38c;box-shadow:none}
+    .recipient-step input{background:#0d1625;color:#edf3ff;border-color:#33465f}
+    .recipient-step input:focus{border-color:#6eafff;box-shadow:0 0 0 3px rgba(91,157,235,.16)}
+    .continue,.cart-pay,.my-link{background:linear-gradient(100deg,#286fbd,#5b5bc0);color:#fff}
+    .sheet{box-shadow:0 18px 60px rgba(0,0,0,.55)}
+    .close,.checkout-cancel{background:#202d40;color:#c3d0e3}
+    .cart-row{border-color:#2b3b53;background:#111b2b}.cart-row-art{background:#1b2b42}
+    .remove-cart{background:#3a2029;color:#ff9da8}.cart-total{border-color:#2b3b53}
+    .pay.sbp{background:#18392f;color:#92e0bb}.pay.stars{background:#1a304d;color:#b8d9ff}
+    .notice{background:#392f1c;color:#f2d18a}.bank-card{background:#101a29;border-color:#2c3e59}
+    .bank-card strong,.bank-card .phone-number{color:#d8e8ff}
+    .checkout-icon,.payment-top-icon{background:linear-gradient(145deg,#1d3554,#34294f);color:#a9d2ff}
+    .payment-expired{background:#3b2029;color:#ffabb2}
+    .cart-count{background:#3989f5}
+    .snow-layer{position:fixed;inset:0;z-index:5;pointer-events:none;overflow:hidden;contain:strict}
+    .snowflake{position:absolute;top:-12vh;left:var(--left);width:var(--size);height:var(--size);border-radius:50%;background:rgba(225,240,255,var(--opacity));filter:blur(var(--blur));box-shadow:0 0 8px rgba(205,229,255,.22);animation:snowfall var(--duration) linear var(--delay) infinite;will-change:transform}
+    @keyframes snowfall{0%{transform:translate3d(0,-8vh,0) rotate(0)}100%{transform:translate3d(var(--drift),115vh,0) rotate(420deg)}}
+    @media(prefers-reduced-motion:reduce){.snowflake{animation:none;display:none}.gift-art .emoji,.selected-art .emoji,.premium-symbol svg{animation:none}}
+\n  </style>
 </head>
-<body>
+<body>\n  <div class="snow-layer" id="snowLayer" aria-hidden="true"></div>
   <main class="wrap">
     <header class="top"><div class="brand">GIFT<span>MARKET</span></div><div class="top-actions"><button class="bonus-trigger" id="openBonus">🎁 Бонус</button><button class="cart-trigger" id="openPurchases">📦 Мои заказы</button><button class="cart-trigger" id="openCart">🛒 Корзина <span class="cart-count" id="cartCount">0</span></button></div></header>
     <section class="hero"><div class="eyebrow">Магазин подарков</div><h1>Выбирай подарок<br>для близких</h1></section>
@@ -317,8 +354,21 @@
         if (container.isConnected) container.innerHTML = '<span class="emoji">🎁</span>';
       }
     }
+    const stickerObserver = ("IntersectionObserver" in window)
+      ? new IntersectionObserver(entries => {
+          entries.forEach(entry => {
+            if (!entry.isIntersecting) return;
+            const node = entry.target;
+            stickerObserver.unobserve(node);
+            animateSticker(node, node.dataset.sticker);
+          });
+        }, { rootMargin:"180px 0px" })
+      : null;
     function hydrateArt(root) {
-      root.querySelectorAll("[data-sticker]").forEach(node => animateSticker(node, node.dataset.sticker));
+      root.querySelectorAll("[data-sticker]").forEach(node => {
+        if (stickerObserver) stickerObserver.observe(node);
+        else animateSticker(node, node.dataset.sticker);
+      });
     }
     function giftQuantity(gift) {
       const key = "gift:" + (gift.id ?? gift.title ?? gift.name);
@@ -570,6 +620,13 @@
         const data = await response.json();
         if (!response.ok) throw new Error(data.error || "Не удалось сохранить покупку.");
         showCheckoutResult(false);
+        if (data.adminNotified === false) {
+          document.getElementById("resultText").textContent =
+            "Заявка сохранена, но уведомление администратору не доставлено. Напишите администратору, чтобы он проверил оплату.";
+        } else {
+          document.getElementById("resultText").textContent =
+            "Заявка отправлена администратору. Оплата будет проверена вручную перед подтверждением заказа.";
+        }
       } catch (error) {
         showCheckoutResult(true);
         document.getElementById("resultText").textContent = error.message;
