@@ -13,6 +13,9 @@ const DATA_DIR = process.env.DATA_DIR || path.join(__dirname, "data");
 const REFERRAL_FILE = path.join(DATA_DIR, "referrals.json");
 const ORDERS_FILE = path.join(DATA_DIR, "orders.json");
 const ADMIN_FILE = path.join(DATA_DIR, "admin.json");
+const SUPPORT_FILE=path.join(DATA_DIR,"support-messages.json");
+let supportMessages=readJson(SUPPORT_FILE,[]);
+const adminReplyTargets=new Map();
 let adminChatId = process.env.ADMIN_CHAT_ID || readJson(ADMIN_FILE, {}).chatId || null;
 function readJson(file, fallback) {
   try { return JSON.parse(fs.readFileSync(file, "utf8")); } catch (_) { return fallback; }
@@ -53,6 +56,32 @@ let bot = null;
 let botUsername = null;
 
 app.get("/health", (_req, res) => res.json({ ok: true, app: "projekt1" }));
+function validateTelegramInitData(raw){
+ if(!BOT_TOKEN||!raw)return null;const p=new URLSearchParams(raw),hash=p.get("hash");if(!hash)return null;p.delete("hash");
+ const check=[...p.entries()].sort(([a],[b])=>a.localeCompare(b)).map(([k,v])=>k+"="+v).join("\n");
+ const secret=crypto.createHmac("sha256","WebAppData").update(BOT_TOKEN).digest(),expected=crypto.createHmac("sha256",secret).update(check).digest("hex");
+ try{if(hash.length!==expected.length||!crypto.timingSafeEqual(Buffer.from(hash,"hex"),Buffer.from(expected,"hex")))return null;}catch(_){return null;}
+ if(!Number(p.get("auth_date"))||Date.now()/1000-Number(p.get("auth_date"))>86400)return null;
+ try{const u=JSON.parse(p.get("user")||"null");return u&&Number.isInteger(Number(u.id))?u:null;}catch(_){return null;}
+}
+app.get("/api/support",(req,res)=>{
+ const u=validateTelegramInitData(String(req.query.initData||""));if(!u)return res.status(401).json({error:"Открой магазин через Telegram, чтобы пользоваться поддержкой."});
+ res.json({messages:supportMessages.filter(m=>Number(m.userId)===Number(u.id)).map(({id,from,text,createdAt})=>({id,from,text,createdAt})),avatarUrl:"/api/support/avatar/"+Number(u.id)});
+});
+app.post("/api/support",async(req,res)=>{
+ const u=validateTelegramInitData(String(req.body?.initData||""));if(!u)return res.status(401).json({error:"Открой приложение через Telegram, чтобы отправить сообщение."});
+ const message=String(req.body?.message||"").trim().slice(0,2000);if(!message)return res.status(400).json({error:"Напиши сообщение перед отправкой."});
+ if(!bot||!adminChatId)return res.status(503).json({error:"Поддержка временно недоступна. Попробуй позже."});
+ const e={id:crypto.randomBytes(8).toString("hex"),userId:Number(u.id),username:u.username||"",firstName:u.first_name||"Пользователь",from:"user",text:message,createdAt:Date.now()};
+ supportMessages.push(e);writeJson(SUPPORT_FILE,supportMessages);
+ try{await bot.api.sendMessage(adminChatId,"💬 НОВОЕ СООБЩЕНИЕ В ПОДДЕРЖКУ\nПользователь: "+(e.username?"@"+e.username:e.firstName)+"\nTelegram ID: "+e.userId+"\n\n"+message,{reply_markup:new InlineKeyboard().text("↩️ Ответить","support:reply:"+e.userId)});res.json({ok:true});}
+ catch(err){console.error("Support admin delivery failed:",err);res.status(502).json({error:"Не удалось доставить сообщение поддержке."});}
+});
+app.get("/api/support/avatar/:userId",async(req,res)=>{
+ if(!bot||!/^\d+$/.test(req.params.userId))return res.status(404).end();
+ try{const p=await bot.api.getUserProfilePhotos(Number(req.params.userId),{limit:1}),photo=p.photos?.[0]?.slice(-1)[0];if(!photo)return res.status(404).end();const f=await bot.api.getFile(photo.file_id);if(!f.file_path)return res.status(404).end();const r=await fetch("https://api.telegram.org/file/bot"+BOT_TOKEN+"/"+f.file_path);if(!r.ok)return res.status(404).end();res.set("Cache-Control","private,max-age=3600");res.set("Content-Type","image/jpeg").send(Buffer.from(await r.arrayBuffer()));}catch(_){res.status(404).end();}
+});
+
 app.post("/api/referral", (req, res) => {
   const clientId = getClientId(req.body?.clientId);
   if (!clientId) return res.status(400).json({ error: "Не удалось определить браузер. Обнови страницу." });
@@ -188,76 +217,21 @@ app.get("/api/sticker/:fileId", async (req, res) => {
   }
 });
 
-if (BOT_TOKEN) {
-  bot = new Bot(BOT_TOKEN);
-  bot.command("start", async (ctx) => {
-    if (String(ctx.from?.username || "").toLowerCase() === "vladubrat7") {
-      adminChatId = ctx.chat.id;
-      writeJson(ADMIN_FILE, { chatId: adminChatId, username: "vladubrat7" });
-      await ctx.reply("✅ Админ-уведомления включены. Новые заказы будут приходить сюда.");
-    }
-    const appKeyboard = APP_URL && APP_URL.startsWith("https://")
-      ? new InlineKeyboard().webApp("🎁 Открыть магазин APP", APP_URL)
-      : undefined;
-    await ctx.reply(
-      "Добро пожаловать! Чтобы открыть магазин подарков Telegram, нажмите кнопку ниже.",
-      appKeyboard ? { reply_markup: appKeyboard } : {}
-    );
-  };
-  bot.command("start", bindAdminChat);
-  bot.command("admin2005", async (ctx) => {
-    if (String(ctx.from?.username || "").toLowerCase() !== "vladubrat7") {
-      return ctx.reply("Нет доступа.");
-    }
-    adminChatId = ctx.chat.id;
-    writeJson(ADMIN_FILE, { chatId: adminChatId, username: "vladubrat7" });
-    await ctx.reply("✅ Админ-чат сохранён. Сейчас отправлю тестовое уведомление.");
-    await bot.api.sendMessage(adminChatId, "🔔 Тест: уведомления магазина Projekt1 подключены. Новые заявки на оплату будут приходить сюда.");
-  });
-  bot.callbackQuery(/^order:(approve|reject):([a-f0-9]+)$/i, async (ctx) => {
-    if (!adminChatId || ctx.from.id !== Number(adminChatId)) {
-      return ctx.answerCallbackQuery({ text: "Нет доступа к управлению заказами.", show_alert: true });
-    }
-    const action = ctx.match[1];
-    const orderId = ctx.match[2];
-    const order = orders.find(item => item.id === orderId);
-    if (!order) return ctx.answerCallbackQuery({ text: "Заказ не найден.", show_alert: true });
-    if (order.status !== "Ожидание" && order.status !== "Ожидает проверки оплаты") {
-      return ctx.answerCallbackQuery({ text: "Этот заказ уже обработан." });
-    }
-    order.status = action === "approve" ? "Подтверждено" : "Отменено";
-    order.reviewedAt = Date.now();
-    order.reviewedBy = Number(ctx.from.id);
-    saveOrders();
-    const statusText = order.status === "Подтверждено" ? "✅ ПОДТВЕРЖДЕНО" : "❌ ОТМЕНЕНО";
-    const originalText = ctx.callbackQuery.message?.text || ("Заказ #" + order.id);
-    await ctx.editMessageText(originalText + "\n\n" + statusText, { reply_markup: { inline_keyboard: [] } });
-    await ctx.answerCallbackQuery({ text: "Статус заказа: " + order.status });
-  });
-  bot.catch((err) => console.error("Telegram bot error:", err));
 
-  async function startBot() {
-    const me = await bot.api.getMe();
-    botUsername = me.username;
-    if (APP_URL && /^https:\/\//i.test(APP_URL)) {
-      await bot.api.setChatMenuButton({
-        menu_button: { type: "web_app", text: "APP", web_app: { url: APP_URL } }
-      });
-      console.log("Telegram menu button APP configured.");
-    } else {
-      console.warn("APP_URL is missing or is not HTTPS. Mini App menu button was not configured.");
-    }
-    await bot.start();
-    console.log("Telegram bot started.");
-  }
-
-  startBot().catch((err) => {
-    console.error("Could not start Telegram bot. The web store will continue running:", err);
-    // Telegram configuration or polling errors must not take the storefront offline.
-    bot = null;
-  });
-} else {
-  console.warn("BOT_TOKEN is not set. Website will run with a demonstration gift list; live Telegram catalogue is disabled.");
-}
+if(BOT_TOKEN){
+ bot=new Bot(BOT_TOKEN);
+ bot.command("start",async ctx=>{
+  if(String(ctx.from?.username||"").toLowerCase()==="vladubrat7"){adminChatId=ctx.chat.id;writeJson(ADMIN_FILE,{chatId:adminChatId,username:"vladubrat7",userId:ctx.from.id});await ctx.reply("✅ Админ-чат сохранён. Уведомления о заказах и поддержке включены.");}
+  const kb=APP_URL&&APP_URL.startsWith("https://")?new InlineKeyboard().webApp("🎁 Открыть магазин APP",APP_URL):undefined;
+  await ctx.reply("Добро пожаловать! Чтобы открыть магазин подарков Telegram, нажмите кнопку ниже.",kb?{reply_markup:kb}:{});
+ });
+ bot.command("admin2005",async ctx=>{if(String(ctx.from?.username||"").toLowerCase()!=="vladubrat7")return ctx.reply("Нет доступа.");adminChatId=ctx.chat.id;writeJson(ADMIN_FILE,{chatId:adminChatId,username:"vladubrat7",userId:ctx.from.id});await ctx.reply("✅ Админ-чат сохранён. Сейчас отправлю тестовое уведомление.");await bot.api.sendMessage(adminChatId,"🔔 Тест: уведомления магазина и техподдержки подключены.");});
+ bot.callbackQuery(/^support:reply:(\d+)$/,async ctx=>{if(!adminChatId||ctx.chat?.id!==Number(adminChatId)||String(ctx.from?.username||"").toLowerCase()!=="vladubrat7")return ctx.answerCallbackQuery({text:"Нет доступа.",show_alert:true});adminReplyTargets.set(ctx.from.id,Number(ctx.match[1]));await ctx.answerCallbackQuery({text:"Можно отвечать"});await ctx.reply("✍️ Напиши следующим сообщением ответ пользователю "+ctx.match[1]+".");});
+ bot.on("message:text",async(ctx,next)=>{const target=adminReplyTargets.get(ctx.from.id);if(!target||ctx.chat.id!==Number(adminChatId)||String(ctx.from?.username||"").toLowerCase()!=="vladubrat7")return next();adminReplyTargets.delete(ctx.from.id);const t=String(ctx.message.text||"").trim().slice(0,2000);if(!t||t.startsWith("/"))return ctx.reply("Нажми «Ответить» под сообщением и напиши текст.");try{const e={id:crypto.randomBytes(8).toString("hex"),userId:target,from:"support",text:t,createdAt:Date.now()};supportMessages.push(e);writeJson(SUPPORT_FILE,supportMessages);await bot.api.sendMessage(target,"🤖 Техподдержка 24/7 ответила вам. Откройте приложение и перейдите в чат поддержки.");await ctx.reply("✅ Ответ отправлен. Уведомление доставлено.");}catch(err){console.error("Support reply failed:",err);await ctx.reply("❌ Не удалось уведомить пользователя. Он должен хотя бы раз запустить бота через /start.");}});
+ bot.callbackQuery(/^order:(approve|reject):([a-f0-9]+)$/i,async ctx=>{if(!adminChatId||ctx.chat?.id!==Number(adminChatId)||String(ctx.from?.username||"").toLowerCase()!=="vladubrat7")return ctx.answerCallbackQuery({text:"Нет доступа.",show_alert:true});const action=ctx.match[1],order=orders.find(x=>x.id===ctx.match[2]);if(!order)return ctx.answerCallbackQuery({text:"Заказ не найден."});if(order.status!=="Ожидание"&&order.status!=="Ожидает проверки оплаты")return ctx.answerCallbackQuery({text:"Уже обработан."});order.status=action==="approve"?"Подтверждено":"Отменено";order.reviewedAt=Date.now();order.reviewedBy=ctx.from.id;saveOrders();await ctx.editMessageText((ctx.callbackQuery.message?.text||"Заказ")+(action==="approve"?"\n\n✅ ПОДТВЕРЖДЕНО":"\n\n❌ ОТМЕНЕНО"),{reply_markup:{inline_keyboard:[]}});await ctx.answerCallbackQuery({text:"Статус: "+order.status});});
+ bot.catch(err=>console.error("Telegram bot error:",err));
+ async function startBot(){const me=await bot.api.getMe();botUsername=me.username;if(APP_URL&&/^https:\/\//i.test(APP_URL))await bot.api.setChatMenuButton({menu_button:{type:"web_app",text:"APP",web_app:{url:APP_URL}}});await bot.start();console.log("Telegram bot started.");}
+ startBot().catch(err=>{console.error("Could not start Telegram bot:",err);bot=null;});
+}else console.warn("BOT_TOKEN is not set. Telegram catalogue is disabled.");
 
 app.listen(PORT, "0.0.0.0", () => console.log(`Projekt1 server listening on 0.0.0.0:${PORT}`));
