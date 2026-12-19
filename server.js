@@ -295,6 +295,8 @@ app.post("/api/purchases", async (req, res) => {
     id: crypto.randomBytes(8).toString("hex"),
     clientId,
     telegramUserId: telegramUser ? Number(telegramUser.id) : null,
+    buyerUsername: telegramUser?.username || "",
+    buyerName: telegramUser?.first_name || "Пользователь",
     recipientUsername: "@" + recipientUsername,
     items,
     totalRub,
@@ -310,7 +312,8 @@ app.post("/api/purchases", async (req, res) => {
   if (bot && adminChatId) {
     const message = [
       "🛍 НОВЫЙ ЗАКАЗ #" + order.id,
-      "Покупатель: " + (telegramUser?.username ? "@" + telegramUser.username : (telegramUser?.first_name || "не определён")),
+      "Покупатель: " + (order.buyerUsername ? "@" + order.buyerUsername : order.buyerName),
+      "Telegram ID: " + (order.telegramUserId || "не определён"),
       "Получатель: " + order.recipientUsername,
       ...items.map((item) => "• " + item.title + (item.quantity > 1 ? " × " + item.quantity : "") + " — " + (item.priceRub * item.quantity).toFixed(2) + " ₽"),
       "Сумма: " + totalRub.toFixed(2) + " ₽",
