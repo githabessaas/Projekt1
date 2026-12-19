@@ -549,7 +549,7 @@ function startTelegramBot() {
     const text = botMenuText();
     if (edit && ctx.callbackQuery?.message) {
       await ctx.editMessageText(text, { parse_mode: "HTML", reply_markup: new InlineKeyboard().text("🎁 Каталог", "catalog:0:all").text("⭐ Premium", "premium:show").row().text("🛒 Корзина", "cart:show") });
-      await ctx.reply("Выбери нужный раздел:", { reply_markup: mainKeyboard() });
+      await ctx.reply("Выбери нужный раздел:", { reply_markup: isAdmin(ctx) ? adminKeyboard() : mainKeyboard() });
     } else {
       await ctx.reply(text + "\n\nНажми кнопку ниже, чтобы открыть магазин:", {
         parse_mode: "HTML",
@@ -612,7 +612,7 @@ function startTelegramBot() {
       return ctx.reply("⛔ Нет доступа. Команда доступна только @vladubrat7.");
     }
     await connectAdmin(ctx);
-    await ctx.reply("Проверка подключения завершена.", { reply_markup: mainKeyboard() });
+    await ctx.reply("Проверка подключения завершена.", { reply_markup: adminKeyboard() });
   });
 
   bot.callbackQuery("noop", async ctx => ctx.answerCallbackQuery());
