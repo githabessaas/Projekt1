@@ -172,6 +172,22 @@
 .brand-loader-track{width:128px;height:2px;background:#263044;overflow:hidden;border-radius:4px}.brand-loader-progress{height:100%;width:100%;background:linear-gradient(90deg,#f02d3a,#fff);transform:scaleX(0);transform-origin:left;animation:loaderProgress 6s linear forwards}
 @keyframes loaderProgress{to{transform:scaleX(1)}}
 
+
+    /* Disable storefront motion for reliable Telegram iOS WebView startup.
+       Keep only the branded startup color-fill animation. */
+    *,*::before,*::after{animation:none!important;transition:none!important;scroll-behavior:auto!important}
+    .brand-loader{transition:opacity .45s ease,visibility .45s ease!important}
+    .brand-loader-char{animation:loaderWhite .5s ease forwards!important}
+    .brand-loader-word.red .brand-loader-char{animation-name:loaderRed!important}
+    .brand-loader-word .brand-loader-char:nth-child(1){animation-delay:.12s!important}
+    .brand-loader-word .brand-loader-char:nth-child(2){animation-delay:.24s!important}
+    .brand-loader-word .brand-loader-char:nth-child(3){animation-delay:.36s!important}
+    .brand-loader-word .brand-loader-char:nth-child(4){animation-delay:.48s!important}
+    .brand-loader-word.white .brand-loader-char:nth-child(1){animation-delay:.6s!important}
+    .brand-loader-word.white .brand-loader-char:nth-child(2){animation-delay:.72s!important}
+    .brand-loader-word.white .brand-loader-char:nth-child(3){animation-delay:.84s!important}
+    .brand-loader-progress{animation:loaderProgress 6s linear forwards!important}
+
 </style>
 </head>
 <body>
@@ -726,9 +742,6 @@
     document.getElementById("closeSupport").addEventListener("click",closeSupport);supportOverlay.addEventListener("click",e=>{if(e.target===supportOverlay)closeSupport();});
     document.getElementById("sendSupport").addEventListener("click",async()=>{const input=document.getElementById("supportInput"),message=input.value.trim(),status=document.getElementById("supportStatus"),btn=document.getElementById("sendSupport");if(!message)return;const initData=getSupportInitData();if(!initData){status.textContent="Открой приложение через кнопку APP в Telegram.";return;}btn.disabled=true;status.textContent="Отправляем…";try{const r=await fetch("/api/support",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({initData,message})}),d=await r.json();if(!r.ok)throw Error(d.error||"Ошибка отправки");input.value="";await refreshSupport();}catch(e){status.textContent=e.message;}finally{btn.disabled=false;}});
     document.getElementById("supportInput").addEventListener("keydown",e=>{if(e.key==="Enter"&&!e.shiftKey){e.preventDefault();document.getElementById("sendSupport").click();}});
-
-    createSnowfall();
-
     renderPremium();
     loadGifts();
   </script>
