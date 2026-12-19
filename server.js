@@ -790,6 +790,27 @@ function startTelegramBot() {
   (async () => {
     try {
       await bot.api.getMe();
+      try {
+        const live = await bot.api.getAvailableGifts();
+        const known = new Map(FALLBACK_GIFTS.map(item => [String(item.id), item]));
+        const current = (live.gifts || []).map(gift => {
+          const id = String(gift.id);
+          const fallback = known.get(id);
+          const emoji = gift.sticker?.emoji || fallback?.emoji || "🎁";
+          return {
+            id,
+            name: fallback?.name || emoji,
+            title: fallback?.name || emoji,
+            emoji,
+            stars: Number(gift.star_count || 0),
+            upgradeStars: gift.upgrade_star_count || null,
+            remainingCount: gift.remaining_count ?? null
+          };
+        }).filter(gift => gift.stars > 0);
+        if (current.length) giftCatalog = current;
+      } catch (error) {
+        console.warn("Live Telegram gifts unavailable; using fallback catalogue:", error.message);
+      }
       // Intentionally keep the bot entirely in chat: no Web App menu button and no Mini App launch.
       await bot.api.setChatMenuButton({ menu_button: { type: "commands" } });
       bot.start().catch(error => console.error("Telegram polling stopped:", error.message || error));
