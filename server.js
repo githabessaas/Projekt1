@@ -71,9 +71,9 @@ app.get("/api/support",(req,res)=>{
 app.post("/api/support",async(req,res)=>{
  const u=validateTelegramInitData(String(req.body?.initData||""));if(!u)return res.status(401).json({error:"Открой приложение через Telegram, чтобы отправить сообщение."});
  const message=String(req.body?.message||"").trim().slice(0,2000);if(!message)return res.status(400).json({error:"Напиши сообщение перед отправкой."});
- if(!bot)return res.status(503).json({error:"Бот поддержки сейчас запускается. Попробуй ещё раз через минуту."});\n if(!adminChatId)return res.status(503).json({error:"Администратор ещё не подключил чат. Аккаунту @vladubrat7 нужно открыть бота и отправить /start."});
+ if(!bot)return res.status(503).json({error:"Бот поддержки сейчас запускается. Попробуй ещё раз через минуту."});
+ if(!adminChatId)return res.status(503).json({error:"Администратор ещё не подключил чат. Аккаунту @vladubrat7 нужно открыть бота и отправить /start."});
  const e={id:crypto.randomBytes(8).toString("hex"),userId:Number(u.id),username:u.username||"",firstName:u.first_name||"Пользователь",from:"user",text:message,createdAt:Date.now()};
- supportMessages.push(e);writeJson(SUPPORT_FILE,supportMessages);
  try{await bot.api.sendMessage(adminChatId,"💬 НОВОЕ СООБЩЕНИЕ В ПОДДЕРЖКУ\nПользователь: "+(e.username?"@"+e.username:e.firstName)+"\nTelegram ID: "+e.userId+"\n\n"+message,{reply_markup:new InlineKeyboard().text("↩️ Ответить","support:reply:"+e.userId)});supportMessages.push(e);writeJson(SUPPORT_FILE,supportMessages);res.json({ok:true});}
  catch(err){console.error("Support admin delivery failed:",err);res.status(502).json({error:"Не удалось доставить сообщение поддержке."});}
 });
