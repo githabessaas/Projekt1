@@ -159,18 +159,7 @@
     .support-compose textarea{flex:1;min-width:0;max-height:100px;resize:none;border:1px solid #344c6b;border-radius:14px;background:#0b1523;color:#edf5ff;padding:11px;font:inherit;font-size:13px}
     .support-send{width:44px;flex:none;border:0;border-radius:13px;background:#347fc5;color:white;font-size:19px;font-weight:900}.support-send:disabled{opacity:.5}
 
-.brand-loader{position:fixed;inset:0;z-index:10000;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:18px;background:radial-gradient(ellipse at 50% 42%,#1b2436 0%,#090d18 62%,#05070d 100%);opacity:1;visibility:visible;transition:opacity .45s ease,visibility .45s ease}
-.brand-loader.is-hidden{opacity:0;visibility:hidden;pointer-events:none}
-.brand-loader-title{display:flex;align-items:center;gap:.22em;font-family:Arial,Helvetica,sans-serif;font-size:clamp(42px,12vw,76px);font-weight:950;letter-spacing:-.075em;line-height:1.05}
-.brand-loader-word{display:inline-flex}
-.brand-loader-char{display:inline-block;color:#596273;transform:translateY(10px);animation:loaderWhite .5s ease forwards}
-.brand-loader-word.red .brand-loader-char{animation-name:loaderRed}
-.brand-loader-word .brand-loader-char:nth-child(1){animation-delay:.12s}.brand-loader-word .brand-loader-char:nth-child(2){animation-delay:.24s}.brand-loader-word .brand-loader-char:nth-child(3){animation-delay:.36s}.brand-loader-word .brand-loader-char:nth-child(4){animation-delay:.48s}
-.brand-loader-word.white .brand-loader-char:nth-child(1){animation-delay:.6s}.brand-loader-word.white .brand-loader-char:nth-child(2){animation-delay:.72s}.brand-loader-word.white .brand-loader-char:nth-child(3){animation-delay:.84s}
-@keyframes loaderRed{to{color:#f02d3a;transform:translateY(0);text-shadow:0 0 22px #f02d3a33}}@keyframes loaderWhite{to{color:#fff;transform:translateY(0)}}
-.brand-loader-caption{font-size:10px;font-weight:800;letter-spacing:.35em;color:#77849a;text-transform:uppercase}
-.brand-loader-track{width:128px;height:2px;background:#263044;overflow:hidden;border-radius:4px}.brand-loader-progress{height:100%;width:100%;background:linear-gradient(90deg,#f02d3a,#fff);transform:scaleX(0);transform-origin:left;animation:loaderProgress 6s linear forwards}
-@keyframes loaderProgress{to{transform:scaleX(1)}}
+
 
 
     /* Disable every animation and transition throughout the app, including the startup loader. */
@@ -180,7 +169,7 @@
 </style>
 </head>
 <body>
-<div class="brand-loader" id="brandLoader"><div class="brand-loader-title"><span class="brand-loader-word red"><span class="brand-loader-char">Z</span><span class="brand-loader-char">л</span><span class="brand-loader-char">о</span><span class="brand-loader-char">й</span></span><span class="brand-loader-word white"><span class="brand-loader-char">Р</span><span class="brand-loader-char">е</span><span class="brand-loader-char">ж</span></span></div><div class="brand-loader-caption">Загрузка магазина</div><div class="brand-loader-track"><div class="brand-loader-progress"></div></div></div><div class="snow-layer" id="snowLayer" aria-hidden="true"></div>
+<div class="snow-layer" id="snowLayer" aria-hidden="true"></div>
   <main class="wrap">
     <header class="top"><div class="brand">GIFT<span>MARKET</span></div><div class="top-actions"><button class="bonus-trigger" id="openBonus">🎁 Бонус</button><button class="cart-trigger" id="openPurchases">📦 Мои заказы</button><button class="cart-trigger" id="openCart">🛒 Корзина <span class="cart-count" id="cartCount">0</span></button></div></header>
     <section class="hero"><div class="eyebrow">Магазин подарков</div><h1>Выбирай подарок<br>для близких</h1></section>
@@ -285,18 +274,6 @@
 <div class="support-compose"><textarea id="supportInput" rows="1" maxlength="2000" placeholder="Напишите сообщение…"></textarea><button class="support-send" id="sendSupport">➤</button></div></section></div>
 
 <script>
-    const loaderStartedAt=Date.now();
-    let loaderWasHidden=false;
-    function hideBrandLoader(){
-      if(loaderWasHidden)return;
-      loaderWasHidden=true;
-      document.getElementById("brandLoader")?.classList.add("is-hidden");
-    }
-    // Hide the splash six seconds after the app script starts; do not depend on window.load.
-    setTimeout(hideBrandLoader,Math.max(0,6000-(Date.now()-loaderStartedAt)));
-    // A final watchdog prevents a stuck splash if a browser/webview delays timers or load events.
-    window.addEventListener("load",()=>setTimeout(hideBrandLoader,100),{once:true});
-    setTimeout(hideBrandLoader,9000);
     const grid = document.getElementById("giftGrid");
     const overlay = document.getElementById("overlay");
     const art = document.getElementById("selectedArt");
